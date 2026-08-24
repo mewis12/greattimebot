@@ -552,6 +552,27 @@ async function listDueGiveaways() {
   if (error) console.error('[db] listDueGiveaways:', error.message);
   return data || [];
 }
+/** Розыгрыши, созданные в дашборде, но ещё не опубликованные (нет message_id). */
+async function listUnpostedGiveaways() {
+  const { data, error } = await supabase.from('giveaways').select('*')
+    .eq('ended', false).is('message_id', null);
+  if (error) console.error('[db] listUnpostedGiveaways:', error.message);
+  return data || [];
+}
+/** Розыгрыши с запрошенным из дашборда действием (end/cancel/reroll). */
+async function listActionGiveaways() {
+  const { data, error } = await supabase.from('giveaways').select('*').not('pending_action', 'is', null);
+  if (error) console.error('[db] listActionGiveaways:', error.message);
+  return data || [];
+}
+async function setGiveawayAction(g, id, action) {
+  const { error } = await supabase.from('giveaways').update({ pending_action: action }).eq('guild_id', g).eq('id', id);
+  if (error) console.error('[db] setGiveawayAction:', error.message);
+}
+async function clearGiveawayAction(id) {
+  const { error } = await supabase.from('giveaways').update({ pending_action: null }).eq('id', id);
+  if (error) console.error('[db] clearGiveawayAction:', error.message);
+}
 async function finishGiveaway(id, winnerIds) {
   const { error } = await supabase.from('giveaways').update({ ended: true, winner_ids: winnerIds || [] }).eq('id', id);
   if (error) console.error('[db] finishGiveaway:', error.message);
@@ -591,7 +612,8 @@ module.exports = {
   addCustomCommand, removeCustomCommand, getCustomCommand, listCustomCommands,
   saveStickyRoles, getStickyRoles,
   createGiveaway, setGiveawayMessage, getGiveawayByMessage, getGiveawayById, listGuildGiveaways,
-  listDueGiveaways, finishGiveaway, setGiveawayWinners, cancelGiveaway,
+  listDueGiveaways, listUnpostedGiveaways, listActionGiveaways, setGiveawayAction, clearGiveawayAction,
+  finishGiveaway, setGiveawayWinners, cancelGiveaway,
   addGiveawayEntry, hasGiveawayEntry, getGiveawayEntries, countGiveawayEntries,
   addWarning, getWarnings, clearWarnings,
   openTicket, closeTicket, findOpenTicket,

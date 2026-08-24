@@ -129,11 +129,34 @@ async function cancel(client, g) {
   if (msg) msg.edit({ embeds: [buildEmbed(g, 0, 'cancelled')], components: [buildRow(false)] }).catch(() => {});
 }
 
-/** Фоновая проверка: завершать розыгрыши, у которых вышло время. */
+/** Опубликовать розыгрыш, созданный из дашборда (без message_id). */
+async function postPending(client, g) {
+  const ch = client.channels.cache.get(g.channel_id) || await client.channels.fetch(g.channel_id).catch(() => null);
+  if (!ch || !ch.isTextBased?.()) { await db.cancelGiveaway(g.id); return; }
+  const msg = await ch.send({ embeds: [buildEmbed(g, 0, 'active')], components: [buildRow(true, 0)] }).catch(() => null);
+  if (msg) await db.setGiveawayMessage(g.id, msg.id);
+}
+
+/** Фоновая проверка: публикация из дашборда, действия из дашборда, авто-завершение. */
 function startLoop(client) {
   return setInterval(async () => {
-    const due = await db.listDueGiveaways().catch(() => []);
-    for (const g of due) {
+    // 1) Опубликовать созданные в панели.
+    for (const g of await db.listUnpostedGiveaways().catch(() => [])) {
+      await postPending(client, g).catch((e) => console.error('[giveaway] post:', e.message));
+    }
+    // 2) Действия из панели (end/cancel/reroll).
+    for (const g of await db.listActionGiveaways().catch(() => [])) {
+      const action = g.pending_action;
+      await db.clearGiveawayAction(g.id);
+      try {
+        if (action === 'cancel') { if (!g.ended) await cancel(client, g); }
+        else if (action === 'reroll') { if (!g.cancelled) await end(client, g, { reroll: true }); }
+        else if (action === 'end') { if (!g.ended) await end(client, g); }
+      } catch (e) { console.error('[giveaway] action:', e.message); }
+    }
+    // 3) Авто-завершение по времени.
+    for (const g of await db.listDueGiveaways().catch(() => [])) {
+      if (!g.message_id) continue; // ещё не опубликован
       await end(client, g).catch((e) => console.error('[giveaway] auto-end:', e.message));
     }
   }, 20 * 1000);

@@ -9,6 +9,7 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const db = require('../../shared/db');
 const discord = require('../discord');
+const { parseDuration } = require('../../shared/duration');
 
 const bool = (v) => v === 'on' || v === 'true' || v === true;
 const lines = (v) => (v || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -16,11 +17,12 @@ const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 
 // ---- Страница модулей ----
 router.get('/', async (req, res) => {
-  const [reactionRoles, whitelist, customCommands, backups] = await Promise.all([
+  const [reactionRoles, whitelist, customCommands, backups, giveaways] = await Promise.all([
     db.listReactionRoles(req.guild.id),
     db.whitelistList(req.guild.id),
     db.listCustomCommands(req.guild.id),
-    db.listBackups(req.guild.id, 20)
+    db.listBackups(req.guild.id, 20),
+    db.listGuildGiveaways(req.guild.id, true)
   ]);
   res.render('guild', {
     guild: req.guild,
@@ -30,8 +32,40 @@ router.get('/', async (req, res) => {
     reactionRoles,
     whitelist,
     customCommands,
-    backups
+    backups,
+    giveaways
   });
+});
+
+// ---- Общее (префикс) ----
+router.post('/general', async (req, res) => {
+  const prefix = (req.body.prefix || '!').trim().slice(0, 5) || '!';
+  await db.updateSettings(req.guild.id, { prefix });
+  res.redirect(`/dashboard/${req.guild.id}?saved=general#general`);
+});
+
+// ---- Розыгрыши ----
+router.post('/giveaways/create', async (req, res) => {
+  const b = req.body;
+  const ms = parseDuration(b.duration);
+  const endsAt = ms != null ? Date.now() + ms : Date.parse(b.duration);
+  const prize = (b.prize || '').trim();
+  if (!prize || !endsAt || endsAt <= Date.now()) return res.redirect(`/dashboard/${req.guild.id}?saved=gw_error#giveaways`);
+  await db.createGiveaway({
+    guild_id: req.guild.id, channel_id: (b.channelId || '').replace(/\D/g, ''), message_id: null,
+    prize, winners: Math.max(1, parseInt(b.winners, 10) || 1), ends_at: endsAt,
+    requirement: (b.requirement || '').trim() || null,
+    required_roles: lines(b.required_roles).map((x) => x.replace(/\D/g, '')).filter(Boolean),
+    excluded_roles: lines(b.excluded_roles).map((x) => x.replace(/\D/g, '')).filter(Boolean),
+    host_id: req.session.user ? req.session.user.id : null
+  });
+  res.redirect(`/dashboard/${req.guild.id}?saved=giveaway#giveaways`);
+});
+router.post('/giveaways/action', async (req, res) => {
+  const id = parseInt(req.body.id, 10);
+  const action = ['end', 'cancel', 'reroll'].includes(req.body.action) ? req.body.action : null;
+  if (!Number.isNaN(id) && action) await db.setGiveawayAction(req.guild.id, id, action);
+  res.redirect(`/dashboard/${req.guild.id}?saved=giveaway_action#giveaways`);
 });
 
 // ---- Модерация + автомод (+ тексты сообщений) ----

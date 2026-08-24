@@ -165,8 +165,11 @@ create table if not exists giveaways (
   ended          boolean not null default false,
   cancelled      boolean not null default false,
   winner_ids     jsonb   not null default '[]'::jsonb,
+  pending_action text,   -- 'end' | 'cancel' | 'reroll' — запрос из дашборда, бот выполнит
   created_at     bigint  not null
 );
+-- если таблица создана раньше:
+alter table giveaways add column if not exists pending_action text;
 create index if not exists giveaways_active_idx on giveaways (ended, ends_at);
 create index if not exists giveaways_msg_idx on giveaways (message_id);
 

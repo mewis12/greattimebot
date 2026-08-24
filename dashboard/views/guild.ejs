@@ -50,14 +50,18 @@
           tickets: svg('<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12"/>'),
           counters: svg('<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/>'),
           connectionroles: svg('<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/>'),
-          stickyroles: svg('<path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/>')
+          stickyroles: svg('<path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/>'),
+          general: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>'),
+          giveaways: svg('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8S9.5 8 8.5 6.5a2 2 0 1 1 3.5-1.5 2 2 0 1 1 3.5 1.5C14.5 8 12 8 12 8z"/>')
         };
         var groups = [
+          ['Сервер', [['general','Общее']]],
           ['Защита', [['anticrash','Anti-Crash'], ['backup','Backup']]],
           ['Прокачка', [['xp','XP и уровни']]],
           ['Модерация', [['staff','Стафф-роли'], ['moderation','Модерация'], ['messages','Тексты']]],
           ['Участники', [['welcome','Приветствия'], ['autorole','Автороли'], ['counters','Статистика']]],
           ['Роли', [['connectionroles','Connection Roles'], ['stickyroles','Sticky Roles']]],
+          ['Активности', [['giveaways','Розыгрыши']]],
           ['Общение', [['reactionroles','Reaction-роли'], ['customcommands','Свои команды'], ['webhook','Вебхук'], ['tickets','Тикеты']]],
           ['Логи', [['logging','Логи']]]
         ];
@@ -111,8 +115,20 @@
 
     <div class="dash-panels">
 
+      <!-- ОБЩЕЕ -->
+      <div class="dash-panel active" data-panel="general">
+        <section class="module" id="general">
+          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></span> Общие настройки</h2>
+          <p class="muted">Базовые параметры бота на этом сервере.</p>
+          <form method="POST" action="/dashboard/<%= guild.id %>/general">
+            <label>Префикс команд<input type="text" name="prefix" value="<%= settings.prefix || '!' %>" maxlength="5" style="max-width:120px" /><small>Символ(ы) перед командами, напр. <code>!</code>. Слэш-команды <code>/</code> работают всегда.</small></label>
+            <button class="btn" type="submit">Сохранить</button>
+          </form>
+        </section>
+      </div>
+
       <!-- ANTI-CRASH -->
-      <div class="dash-panel active" data-panel="anticrash">
+      <div class="dash-panel" data-panel="anticrash">
         <section class="module" id="anticrash">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span> Anti-Crash — анти-нюк защита</h2>
           <p class="muted">Бот в реальном времени читает аудит-лог сервера. Как только <b>не доверенный</b> человек делает что-то опасное — бот <b>наказывает</b> его, <b>откатывает</b> изменение и (если включено) <b>пишет владельцу</b>. Ниже расписано, что за что отвечает.</p>
@@ -608,6 +624,59 @@
             </table>
           <% } else { %><p class="muted">Счётчиков пока нет.</p><% } %>
           <p class="muted hint">Из Discord: <code>!counter create members</code> или <code>/counter create</code>.</p>
+        </section>
+      </div>
+
+      <!-- РОЗЫГРЫШИ -->
+      <div class="dash-panel" data-panel="giveaways">
+        <section class="module" id="giveaways">
+          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8S9.5 8 8.5 6.5a2 2 0 1 1 3.5-1.5 2 2 0 1 1 3.5 1.5C14.5 8 12 8 12 8z"/></svg></span> Розыгрыши</h2>
+          <p class="muted">Создай розыгрыш прямо из панели — бот опубликует красивое сообщение с кнопкой «🎉 Участвовать», сам завершит по таймеру и выберет победителей.</p>
+          <% if (saved === 'giveaway') { %><div class="notice success">Розыгрыш создаётся — появится в канале в течение ~20 сек ✓</div><% } %>
+          <% if (saved === 'giveaway_action') { %><div class="notice success">Действие поставлено в очередь — бот выполнит в течение ~20 сек ✓</div><% } %>
+          <% if (saved === 'gw_error') { %><div class="notice warn">Проверь приз, канал и срок (напр. <code>1d</code>, <code>2h</code> или дата в будущем).</div><% } %>
+          <form method="POST" action="/dashboard/<%= guild.id %>/giveaways/create">
+            <div class="grid2">
+              <label>Приз<input type="text" name="prize" placeholder="Discord Nitro" required /></label>
+              <label>Канал (ID)<input type="text" name="channelId" placeholder="ID канала" required /></label>
+            </div>
+            <div class="grid2">
+              <label>Кол-во победителей<input type="number" name="winners" min="1" max="50" value="1" /></label>
+              <label>Срок (1d, 2h, 30m) или дата<input type="text" name="duration" placeholder="1d" required /></label>
+            </div>
+            <label>Условие участия (текст, опц.)<input type="text" name="requirement" placeholder="Быть на сервере от 7 дней" /></label>
+            <div class="grid2">
+              <label>Только для ролей (ID, по одной)<textarea name="required_roles" rows="2"></textarea></label>
+              <label>Исключить роли (ID, по одной)<textarea name="excluded_roles" rows="2"></textarea></label>
+            </div>
+            <button class="btn" type="submit">Запустить розыгрыш</button>
+          </form>
+
+          <% if (giveaways && giveaways.length) { %>
+            <h3>Активные розыгрыши</h3>
+            <table class="rr-table">
+              <thead><tr><th>ID</th><th>Приз</th><th>Побед.</th><th>Конец</th><th></th></tr></thead>
+              <tbody>
+                <% giveaways.forEach(function(g){ %>
+                  <tr>
+                    <td><code>#<%= g.id %></code></td>
+                    <td><%= g.prize %></td>
+                    <td><%= g.winners %></td>
+                    <td><%= new Date(Number(g.ends_at)).toLocaleString('ru-RU') %></td>
+                    <td style="white-space:nowrap">
+                      <% ['end','reroll','cancel'].forEach(function(a){ var lbl={end:'Завершить',reroll:'Реролл',cancel:'Отменить'}[a]; %>
+                        <form method="POST" action="/dashboard/<%= guild.id %>/giveaways/action" style="display:inline">
+                          <input type="hidden" name="id" value="<%= g.id %>" /><input type="hidden" name="action" value="<%= a %>" />
+                          <button class="btn small <%= a==='cancel'?'danger':'ghost' %>" type="submit"><%= lbl %></button>
+                        </form>
+                      <% }) %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% } else { %><p class="muted">Активных розыгрышей нет.</p><% } %>
+          <p class="muted hint">Из Discord: <code>/giveaway start</code> или <code>!giveaway start 1d 1 Приз</code>.</p>
         </section>
       </div>
 
