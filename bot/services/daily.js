@@ -68,9 +68,9 @@ async function claim(guild, settings, userId, reward, nowMs = Date.now()) {
     claimed: Boolean(row.claimed),
     reward: Number(reward),
     oldXp: Number(row.old_xp || 0),
-    oldLevel: Number(row.old_level || 0),
+    oldLevel: Math.min(db.MAX_LEVEL, Number(row.old_level || 0)),
     xp: Number(row.xp || 0),
-    level: Number(row.level || 0),
+    level: Math.min(db.MAX_LEVEL, Number(row.level || 0)),
     claimedAt,
     nextClaimAt,
     remainingMs: Math.max(0, nextClaimAt - nowMs),
@@ -121,3 +121,4 @@ module.exports = {
   successEmbed,
   cooldownEmbed
 };
+

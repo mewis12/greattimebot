@@ -27,18 +27,19 @@ function buildXpEmbed(user, row, settings) {
   const xp = Number(row.xp || 0);
   const level = db.xpToLevel(xp);
   const currentAt = db.levelToXp(level);
-  const nextAt = db.levelToXp(level + 1);
-  const progress = Math.max(0, Math.min(1, (xp - currentAt) / Math.max(1, nextAt - currentAt)));
+  const maxLevel = level >= db.MAX_LEVEL;
+  const nextAt = maxLevel ? currentAt : db.levelToXp(level + 1);
+  const progress = maxLevel ? 1 : Math.max(0, Math.min(1, (xp - currentAt) / Math.max(1, nextAt - currentAt)));
   const rank = Number(row.rank || 0);
   const embed = new EmbedBuilder()
     .setColor(MIDNIGHT)
     .setAuthor({ name: 'XP-ПРОФИЛЬ', iconURL: user.displayAvatarURL() })
     .setTitle(`Уровень ${level}`)
-    .setDescription(`<@${user.id}>\n${progressBar(progress)} ${Math.round(progress * 100)}% до следующего уровня`)
+    .setDescription(`<@${user.id}>\n${progressBar(progress)} ${maxLevel ? '**максимальный уровень**' : `${Math.round(progress * 100)}% до следующего уровня`}`)
     .setThumbnail(user.displayAvatarURL({ size: 128 }))
     .addFields(
       { name: '⚡ Опыт', value: `**${xp.toLocaleString('ru-RU')} XP**`, inline: true },
-      { name: '📈 До уровня', value: `**${Math.max(0, nextAt - xp).toLocaleString('ru-RU')} XP**`, inline: true },
+      { name: '📈 До уровня', value: maxLevel ? '**Максимальный уровень**' : `**${Math.max(0, nextAt - xp).toLocaleString('ru-RU')} XP**`, inline: true },
       { name: '🏆 Рейтинг', value: rank > 0 ? `**#${rank}**` : '—', inline: true }
     )
     .setFooter({ text: 'GreatTime • XP и уровни' })
@@ -186,3 +187,4 @@ function startVoiceXp(client) {
 }
 
 module.exports = { changeXp, setXp, handleMessage, startVoiceXp, tickVoiceXp, announceLevelUp, grantLevelRoles, buildXpEmbed };
+

@@ -19,6 +19,10 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
 
+// XP продолжает накапливаться после достижения этого значения, но уровень
+// и награды всегда остаются на максимальном уровне.
+const MAX_LEVEL = 100;
+
 /** Дефолтные настройки одного сервера. Именно эту форму читают модули бота. */
 function defaultSettings() {
   return {
@@ -366,13 +370,13 @@ async function _writeXp(g, u, next, delta, reason, actor) {
   }
   return data || { guild_id: g, user_id: u, xp: next, level };
 }
-/** Формула уровня по XP: level = floor((xp/base)^(1/exponent)). base/exponent берутся из настроек при выдаче наград. */
+/** Формула уровня по XP с жёстким потолком MAX_LEVEL. XP после потолка не теряется. */
 let _xpFormula = { base: 100, exponent: 2 };
 function setXpFormula(base, exponent) { _xpFormula = { base: Number(base) || 100, exponent: Number(exponent) || 2 }; }
 function xpToLevel(xp) {
   const { base, exponent } = _xpFormula;
   if (xp < base) return 0;
-  return Math.floor(Math.pow(xp / base, 1 / exponent));
+  return Math.min(MAX_LEVEL, Math.floor(Math.pow(xp / base, 1 / exponent)));
 }
 function levelToXp(level) {
   const { base, exponent } = _xpFormula;
@@ -382,7 +386,7 @@ async function topXp(g, limit = 10) {
   const { data, error } = await supabase.from('xp').select('*')
     .eq('guild_id', g).order('xp', { ascending: false }).limit(limit);
   if (error) console.error('[db] topXp:', error.message);
-  return data || [];
+  return (data || []).map((row) => ({ ...row, level: Math.min(MAX_LEVEL, Number(row.level || 0)) }));
 }
 /** Позиция пользователя в топе по XP (1 = первый). */
 async function getXpRank(g, u) {
@@ -393,7 +397,7 @@ async function getXpRank(g, u) {
   return {
     rank: (count || 0) + 1,
     xp: Number(me.xp || 0),
-    level: me.level || 0,
+    level: Math.min(MAX_LEVEL, Number(me.level || 0)),
     daily_claimed_at: me.daily_claimed_at || null
   };
 }
@@ -705,7 +709,7 @@ module.exports = {
   openTicket, closeTicket, findOpenTicket,
   addReactionRole, findReactionRole, listReactionRoles, listReactionRolesForMessage, deleteReactionRole,
   // XP
-  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, getAchievementStats, setXpFormula, xpToLevel, levelToXp,
+  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, getAchievementStats, setXpFormula, xpToLevel, levelToXp, MAX_LEVEL,
   // Whitelist
   whitelistAdd, whitelistRemove, whitelistHas, whitelistList,
   // Мод-история

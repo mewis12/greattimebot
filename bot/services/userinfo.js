@@ -59,6 +59,7 @@ async function buildUserEmbed(guild, user) {
 
   const xp = Number(rankInfo.xp || 0);
   const level = db.xpToLevel(xp);
+  const maxLevel = level >= db.MAX_LEVEL;
   const achievementProfile = await achievements.getProfile(guild.id, user.id, {
     settings,
     xp,
@@ -67,10 +68,13 @@ async function buildUserEmbed(guild, user) {
     console.error('[userinfo] achievements:', error.message);
     return null;
   });
-  const nextAt = db.levelToXp(level + 1);
   const currentAt = db.levelToXp(level);
+  const nextAt = maxLevel ? currentAt : db.levelToXp(level + 1);
   const span = Math.max(1, nextAt - currentAt);
-  const progress = Math.max(0, Math.min(1, (xp - currentAt) / span));
+  const progress = maxLevel ? 1 : Math.max(0, Math.min(1, (xp - currentAt) / span));
+  const levelProgress = maxLevel
+    ? `${progressBar(1)} **максимальный уровень**`
+    : `${progressBar(progress)} ${Math.round(progress * 100)}%`;
   const displayName = member?.displayName || user.globalName || user.username || user.tag;
   const tag = user.tag || user.username || user.id;
 
@@ -81,7 +85,7 @@ async function buildUserEmbed(guild, user) {
     .setDescription(`**${tag}** · ${user.bot ? '🤖 Discord-бот' : '👤 Участник'}\n` + '`' + user.id + '`')
     .setThumbnail(user.displayAvatarURL({ size: 256 }))
     .addFields(
-      { name: '📊 Уровень', value: `**${level}** · **${xp.toLocaleString('ru-RU')} XP**\n${progressBar(progress)} ${Math.round(progress * 100)}%`, inline: false },
+      { name: '📊 Уровень', value: `**${level}** · **${xp.toLocaleString('ru-RU')} XP**\n${levelProgress}`, inline: false },
       { name: '🏆 Позиция', value: `**#${rankInfo.rank}**\nиз участников с XP`, inline: true },
       { name: '🎁 Daily Rewards', value: dailyLine(rankInfo, settings), inline: true },
       { name: '📅 Аккаунт', value: accountLine(user, member), inline: true },

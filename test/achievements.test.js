@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const achievements = require('../bot/services/achievements');
 const prefixXp = require('../bot/prefixCommands/xp');
 const db = require('../shared/db');
+const xpService = require('../bot/services/xp');
 
 const settings = {
   xp: { levelBaseXp: 100, levelExponent: 2, daily: { cooldownHours: 24 } }
@@ -61,5 +62,19 @@ test('Команда !achievements зарегистрирована и пока�
   });
   assert.equal(replies.length, 1);
   assert.match(replies[0].embeds[0].data.title, /Достижения/);
+});
+
+test('Уровень останавливается на 100, а XP после потолка сохраняется', () => {
+  db.setXpFormula(100, 2);
+  assert.equal(db.MAX_LEVEL, 100);
+  assert.equal(db.xpToLevel(1_000_000_000), 100);
+  const embed = xpService.buildXpEmbed(
+    { id: 'user-1', displayAvatarURL: () => 'https://x.test/avatar.png' },
+    { xp: 1_000_000_000, rank: 1 },
+    settings
+  ).toJSON();
+  assert.match(embed.title, /100/);
+  assert.match(embed.description, /максимальный уровень/);
+  assert.match(embed.fields.find((field) => field.name === '📈 До уровня').value, /Максимальный/);
 });
 

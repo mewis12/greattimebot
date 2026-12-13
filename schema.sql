@@ -57,6 +57,9 @@ create table if not exists xp (
 -- Для существующих инсталляций: таймер Daily Rewards хранится рядом с XP.
 alter table xp add column if not exists daily_claimed_at bigint;
 create index if not exists xp_leaderboard_idx on xp (guild_id, xp desc);
+-- Потолок уровня: XP после 100-го уровня продолжает копиться, но старые
+-- строки и новые записи больше не получают уровень выше 100.
+update xp set level = 100 where level > 100;
 
 -- История изменений XP (для аудита: кто и за что начислил/снял).
 create table if not exists xp_history (
@@ -119,7 +122,7 @@ begin
 
   v_old_level := case
     when v_old_xp < p_level_base_xp then 0
-    else floor(power(v_old_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int
+    else least(100, floor(power(v_old_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int)
   end;
 
   if v_last is not null and v_last + p_cooldown_ms > p_now_ms then
@@ -131,7 +134,7 @@ begin
   v_new_xp := v_old_xp + p_reward;
   v_new_level := case
     when v_new_xp < p_level_base_xp then 0
-    else floor(power(v_new_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int
+    else least(100, floor(power(v_new_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int)
   end;
 
   update xp
@@ -283,3 +286,4 @@ alter table custom_commands enable row level security;
 alter table sticky_roles    enable row level security;
 alter table giveaways        enable row level security;
 alter table giveaway_entries enable row level security;
+
