@@ -14,23 +14,23 @@ const MIDNIGHT = 0x9b7cff;
 
 const CATALOG = Object.freeze([
   {
-    id: 'first_daily', category: 'Daily', name: 'Первый Daily', description: 'Забрать первую ежедневную награду', target: 1,
+    id: 'first_daily', category: 'Ежедневные награды', name: 'Первый Daily', description: 'Забрать первую ежедневную награду', target: 1,
     value: (ctx) => ctx.stats.dailyCount
   },
   {
-    id: 'daily_streak_7', category: 'Daily', name: 'Серия 7 дней', description: 'Забирать Daily семь дней подряд', target: 7,
+    id: 'daily_streak_7', category: 'Ежедневные награды', name: 'Серия 7 дней', description: 'Забирать Daily семь дней подряд', target: 7,
     value: (ctx) => ctx.dailyStreak
   },
   {
-    id: 'daily_streak_30', category: 'Daily', name: 'Железная дисциплина', description: 'Не прерывать серию Daily 30 дней', target: 30,
+    id: 'daily_streak_30', category: 'Ежедневные награды', name: 'Железная дисциплина', description: 'Не прерывать серию Daily 30 дней', target: 30,
     value: (ctx) => ctx.dailyStreak
   },
   {
-    id: 'daily_30', category: 'Daily', name: 'Ежедневный ритуал', description: 'Получить 30 ежедневных наград', target: 30,
+    id: 'daily_30', category: 'Ежедневные награды', name: 'Ежедневный ритуал', description: 'Получить 30 ежедневных наград', target: 30,
     value: (ctx) => ctx.stats.dailyCount
   },
   {
-    id: 'daily_100', category: 'Daily', name: 'Календарь закрыт', description: 'Получить 100 ежедневных наград', target: 100,
+    id: 'daily_100', category: 'Ежедневные награды', name: 'Календарь закрыт', description: 'Получить 100 ежедневных наград', target: 100,
     value: (ctx) => ctx.stats.dailyCount
   },
   {
