@@ -12,6 +12,7 @@ const db = require('../../shared/db');
 const staff = require('../services/staff');
 const ticketlog = require('../services/ticketlog');
 const giveaways = require('../services/giveaways');
+const { stylePayload } = require('../services/messages');
 
 module.exports = {
   name: 'interactionCreate',
@@ -27,27 +28,33 @@ module.exports = {
         if (dmp) {
           const settings = await db.getSettings(interaction.guild.id);
           if (!staff.passes(interaction.member, settings, BigInt(dmp), false, interaction.commandName)) {
-            return interaction.reply({ content: settings.messages.noPermission || '⛔ Недостаточно прав для этой команды.', ephemeral: true }).catch(() => {});
+            return interaction.reply(stylePayload({ content: settings.messages.noPermission || '⛔ Недостаточно прав для этой команды.', ephemeral: true })).catch(() => {});
           }
           // Люди из whitelist используют стафф-команды везде и без кулдауна.
           const whitelisted = await staff.isWhitelisted(interaction.guild, settings, interaction.member);
           if (!whitelisted) {
             if (!staff.channelAllowed(interaction.member, settings, interaction.channelId)) {
               const chans = (settings.staff.commandChannels || []).map((c) => `<#${c}>`).join(', ');
-              return interaction.reply({ content: `⛔ Стафф-команды работают только в: ${chans}`, ephemeral: true }).catch(() => {});
+              return interaction.reply(stylePayload({ content: `⛔ Стафф-команды работают только в: ${chans}`, ephemeral: true })).catch(() => {});
             }
             const remain = staff.cooldownRemaining(interaction.member, settings, interaction.commandName);
-            if (remain > 0) return interaction.reply({ content: `⏳ Подожди ${remain} сек перед повторным использованием.`, ephemeral: true }).catch(() => {});
+            if (remain > 0) return interaction.reply(stylePayload({ content: `⏳ Подожди ${remain} сек перед повторным использованием.`, ephemeral: true })).catch(() => {});
             staff.markCooldown(interaction.member, interaction.commandName);
           }
         }
       }
 
       try {
-        await command.execute(interaction);
+        // Передаём команде прокси: все короткие text/content-ответы автоматически
+        // получают единый Midnight Embed, а сложные embeds остаются без изменений.
+        const styledInteraction = Object.create(interaction);
+        styledInteraction.reply = (payload) => interaction.reply(stylePayload(payload));
+        styledInteraction.followUp = (payload) => interaction.followUp(stylePayload(payload));
+        styledInteraction.editReply = (payload) => interaction.editReply(stylePayload(payload));
+        await command.execute(styledInteraction);
       } catch (err) {
         console.error(`[bot] Ошибка команды ${interaction.commandName}:`, err);
-        const payload = { content: '⚠️ Произошла ошибка при выполнении команды.', ephemeral: true };
+        const payload = stylePayload({ content: '⚠️ Произошла ошибка при выполнении команды.', ephemeral: true });
         if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
         else await interaction.reply(payload).catch(() => {});
       }
@@ -78,7 +85,7 @@ async function openTicket(interaction, opts = {}) {
 
   const existing = await db.findOpenTicket(guild.id, interaction.user.id);
   if (existing) {
-    return interaction.reply({ content: `У тебя уже есть открытый тикет: <#${existing.channel_id}>`, ephemeral: true });
+    return interaction.reply(stylePayload({ content: `У тебя уже есть открытый тикет: <#${existing.channel_id}>`, ephemeral: true }));
   }
 
   const overwrites = [
@@ -98,7 +105,7 @@ async function openTicket(interaction, opts = {}) {
   }).catch((e) => { console.error('[bot] ticket create:', e.message); return null; });
 
   if (!channel) {
-    return interaction.reply({ content: 'Не удалось создать тикет-канал. Проверь права бота (Управление каналами) и категорию.', ephemeral: true });
+    return interaction.reply(stylePayload({ content: 'Не удалось создать тикет-канал. Проверь права бота (Управление каналами) и категорию.', ephemeral: true }));
   }
 
   await db.openTicket(guild.id, channel.id, interaction.user.id);
@@ -117,19 +124,19 @@ async function openTicket(interaction, opts = {}) {
     components: [closeRow]
   });
 
-  await interaction.reply({ content: `Тикет создан: ${channel}`, ephemeral: true });
+  await interaction.reply(stylePayload({ content: `Тикет создан: ${channel}`, ephemeral: true }));
 }
 
 async function giveawayEntry(interaction) {
   const g = await db.getGiveawayByMessage(interaction.message.id);
   if (!g || g.ended || g.cancelled || Number(g.ends_at) <= Date.now()) {
-    return interaction.reply({ content: 'Этот розыгрыш уже завершён.', ephemeral: true });
+    return interaction.reply(stylePayload({ content: 'Этот розыгрыш уже завершён.', ephemeral: true }));
   }
   const elig = giveaways.checkEligibility(g, interaction.member);
-  if (!elig.ok) return interaction.reply({ content: '⛔ ' + elig.reason, ephemeral: true });
+  if (!elig.ok) return interaction.reply(stylePayload({ content: '⛔ ' + elig.reason, ephemeral: true }));
   const added = await db.addGiveawayEntry(g.id, interaction.user.id);
-  if (!added) return interaction.reply({ content: 'Ты уже участвуешь 🎉', ephemeral: true });
-  await interaction.reply({ content: '✅ Ты в игре! Удачи 🍀', ephemeral: true });
+  if (!added) return interaction.reply(stylePayload({ content: 'Ты уже участвуешь 🎉', ephemeral: true }));
+  await interaction.reply(stylePayload({ content: '✅ Ты в игре! Удачи 🍀', ephemeral: true }));
   giveaways.refreshCount(interaction.client, g).catch(() => {});
 }
 
@@ -138,6 +145,7 @@ async function closeTicket(interaction) {
   const settings = await db.getSettings(interaction.guild.id);
   await db.closeTicket(channel.id);
   ticketlog.logClose(interaction.guild, settings, interaction.user, channel);
-  await interaction.reply({ content: settings.tickets.closeMessage || 'Тикет закрывается через 5 секунд...' });
+  await interaction.reply(stylePayload({ content: settings.tickets.closeMessage || 'Тикет закрывается через 5 секунд...' }));
   setTimeout(() => channel.delete().catch(() => {}), 5000);
 }
+

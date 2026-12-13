@@ -4,6 +4,7 @@ const db = require('../../shared/db');
 const { fill } = require('../../shared/text');
 const { sendCategoryLog } = require('../../shared/modlog');
 const counters = require('../services/counters');
+const { stylePayload } = require('../services/messages');
 
 module.exports = {
   name: 'guildMemberAdd',
@@ -19,7 +20,7 @@ module.exports = {
       }
     }
     if (s.welcome.enabled && s.welcome.dmMessage) {
-      member.send(fill(s.welcome.dmMessage, vars)).catch(() => {});
+      member.send(stylePayload(fill(s.welcome.dmMessage, vars), { kind: 'success', title: `Добро пожаловать на ${member.guild.name}` })).catch(() => {});
     }
     if (s.autorole.enabled && Array.isArray(s.autorole.roleIds)) {
       for (const roleId of s.autorole.roleIds) member.roles.add(roleId).catch(() => {});
@@ -46,3 +47,4 @@ module.exports = {
     counters.updateGuildCounters(member.guild).catch(() => {});
   }
 };
+

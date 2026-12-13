@@ -12,6 +12,7 @@ const { makePrefixContext } = require('../prefixCommands/_context');
 const xpService = require('../services/xp');
 const staff = require('../services/staff');
 const { fill } = require('../../shared/text');
+const { stylePayload } = require('../services/messages');
 
 module.exports = {
   name: 'messageCreate',
@@ -60,17 +61,17 @@ module.exports = {
         const text = command.adminOnly
           ? (msg.adminOnly || '⛔ Команда только для администраторов.')
           : (msg.noPermission || '⛔ Недостаточно прав для этой команды.');
-        return message.channel.send(text).catch(() => {});
+        return message.channel.send(stylePayload(text, { kind: 'error' })).catch(() => {});
       }
       // Люди из whitelist используют стафф-команды везде и без кулдауна.
       const whitelisted = await staff.isWhitelisted(message.guild, settings, message.member);
       if (!whitelisted) {
         if (!staff.channelAllowed(message.member, settings, message.channel.id)) {
           const chans = (settings.staff.commandChannels || []).map((c) => `<#${c}>`).join(', ');
-          return message.channel.send(`⛔ Стафф-команды работают только в: ${chans}`).catch(() => {});
+          return message.channel.send(stylePayload(`⛔ Стафф-команды работают только в: ${chans}`, { kind: 'error' })).catch(() => {});
         }
         const remain = staff.cooldownRemaining(message.member, settings, command.name);
-        if (remain > 0) return message.channel.send(`⏳ Подожди **${remain} сек** перед повторным использованием.`).catch(() => {});
+        if (remain > 0) return message.channel.send(stylePayload(`⏳ Подожди **${remain} сек** перед повторным использованием.`, { kind: 'warning' })).catch(() => {});
         staff.markCooldown(message.member, command.name);
       }
     }
@@ -80,7 +81,8 @@ module.exports = {
       await command.run(ctx);
     } catch (err) {
       console.error(`[prefix] Ошибка команды ${name}:`, err);
-      message.channel.send(msg.commandError || '⚠️ Произошла ошибка при выполнении команды.').catch(() => {});
+      message.channel.send(stylePayload(msg.commandError || '⚠️ Произошла ошибка при выполнении команды.', { kind: 'error' })).catch(() => {});
     }
   }
 };
+

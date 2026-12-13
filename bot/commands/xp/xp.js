@@ -4,20 +4,6 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const db = require('../../../shared/db');
 const xpService = require('../../services/xp');
 
-function xpEmbed(user, row, settings) {
-  db.setXpFormula(settings.xp.levelBaseXp, settings.xp.levelExponent);
-  const level = db.xpToLevel(Number(row.xp || 0));
-  const nextAt = db.levelToXp(level + 1);
-  return new EmbedBuilder()
-    .setColor(0x5865f2)
-    .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-    .addFields(
-      { name: 'XP', value: `${row.xp || 0}`, inline: true },
-      { name: 'Уровень', value: `${level}`, inline: true },
-      { name: 'До следующего', value: `${Math.max(0, nextAt - Number(row.xp || 0))} XP`, inline: true }
-    );
-}
-
 module.exports = [
   {
     data: new SlashCommandBuilder()
@@ -27,8 +13,8 @@ module.exports = [
     async execute(interaction) {
       const user = interaction.options.getUser('user') || interaction.user;
       const settings = await db.getSettings(interaction.guild.id);
-      const row = await db.getXp(interaction.guild.id, user.id);
-      await interaction.reply({ embeds: [xpEmbed(user, row, settings)] });
+      const row = await db.getXpRank(interaction.guild.id, user.id);
+      await interaction.reply({ embeds: [xpService.buildXpEmbed(user, row, settings)] });
     }
   },
   {
@@ -89,3 +75,4 @@ module.exports = [
     }
   }
 ];
+

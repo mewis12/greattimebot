@@ -8,6 +8,7 @@
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('../../shared/db');
+const { stylePayload } = require('./messages');
 
 const BRAND = 0xff7a29;
 const HEART = '🧡';
@@ -125,7 +126,11 @@ async function end(client, g, { reroll = false } = {}) {
     const text = winners.length
       ? `🎉 ${reroll ? '**Новые победители**' : 'Победител' + (winners.length > 1 ? 'и' : 'ь')} розыгрыша **${g.prize}**: ${winners.map((id) => `<@${id}>`).join(', ')} — поздравляем!`
       : `😔 В розыгрыше **${g.prize}** недостаточно участников — победителей нет.`;
-    ch.send({ content: text, reply: g.message_id ? { messageReference: g.message_id, failIfNotExists: false } : undefined, allowedMentions: { users: winners } }).catch(() => {});
+    ch.send({
+      ...stylePayload(text, { kind: 'success', title: reroll ? 'Победители перевыбраны' : 'Розыгрыш завершён' }),
+      reply: g.message_id ? { messageReference: g.message_id, failIfNotExists: false } : undefined,
+      allowedMentions: { users: winners }
+    }).catch(() => {});
   }
   return winners;
 }

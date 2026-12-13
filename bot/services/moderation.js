@@ -11,13 +11,14 @@ const db = require('../../shared/db');
 const { sendModLog } = require('../../shared/modlog');
 const { humanizeDuration } = require('../../shared/duration');
 const { fill } = require('../../shared/text');
+const { stylePayload } = require('./messages');
 
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000; // лимит Discord на timeout
 
 /** Пытается отправить наказанному ЛС по шаблону из настроек. */
 async function dmUser(client, userId, template, vars) {
   const user = await client.users.fetch(userId).catch(() => null);
-  if (user) user.send(fill(template, vars)).catch(() => {});
+  if (user) user.send(stylePayload(fill(template, vars), { kind: 'warning', title: 'Уведомление модерации' })).catch(() => {});
 }
 
 /**
@@ -156,3 +157,4 @@ async function sweepExpiredBans(client) {
 }
 
 module.exports = { ban, unban, mute, unmute, checkMute, sweepExpiredBans, MAX_TIMEOUT_MS };
+
