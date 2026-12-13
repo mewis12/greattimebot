@@ -54,6 +54,7 @@ module.exports = [
     name: 'achievements',
     aliases: ['ach', 'badges'],
     description: 'Показать достижения и прогресс значков',
+    cooldownSec: 5,
     async run(ctx) {
       const target = ctx.args[0] ? await fetchUser(ctx.client, ctx.args[0]) : ctx.author;
       if (!target) return ctx.error('Пользователь не найден. Укажи упоминание или ID.');

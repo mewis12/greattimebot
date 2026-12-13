@@ -5,6 +5,7 @@ const db = require('../../../shared/db');
 const achievements = require('../../services/achievements');
 
 module.exports = {
+  cooldownSec: 5,
   data: new SlashCommandBuilder()
     .setName('achievements')
     .setDescription('Показать достижения и прогресс значков')
