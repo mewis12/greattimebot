@@ -11,6 +11,7 @@ const db = require('../../shared/db');
 
 const BRAND = 0xff7a29;
 const HEART = '🧡';
+const ROLE_MENTION = /<@&\d{5,}>/;
 
 /** Кнопка «Участвовать» (или заблокированная, если розыгрыш завершён). */
 function buildRow(active, count) {
@@ -22,22 +23,30 @@ function buildRow(active, count) {
 
 /** Красивый embed розыгрыша. state: 'active' | 'ended' | 'cancelled'. */
 function buildEmbed(g, count, state, winnerIds) {
+  // Discord does not resolve role mentions in an embed title. Keep the
+  // mention in a field value instead, where it is rendered as the coloured
+  // role label (e.g. @Summer), rather than exposing the raw <@&ID> token.
+  const prize = String(g.prize || '');
+  const rolePrize = ROLE_MENTION.test(prize);
   const e = new EmbedBuilder().setColor(state === 'cancelled' ? 0x99aab5 : BRAND)
     .setAuthor({ name: 'GreatTime • Розыгрыш' })
-    .setTitle(`${HEART} ${g.prize}`)
+    .setTitle(`${HEART} ${rolePrize ? 'Розыгрыш' : prize}`)
     .setFooter({ text: `ID розыгрыша: ${g.id || '—'}` })
     .setTimestamp(Number(g.ends_at));
 
   if (state === 'cancelled') {
+    if (rolePrize) e.addFields({ name: 'Приз', value: prize.slice(0, 1024), inline: false });
     e.setDescription('❌ **Розыгрыш отменён.**');
     return e;
   }
   const endTs = Math.floor(Number(g.ends_at) / 1000);
-  const fields = [
+  const fields = [];
+  if (rolePrize) fields.push({ name: 'Приз', value: prize.slice(0, 1024), inline: false });
+  fields.push(
     { name: 'Победителей', value: `**${g.winners}**`, inline: true },
     { name: 'Участников', value: `**${count}**`, inline: true },
     { name: g.ended ? 'Завершён' : 'Заканчивается', value: `<t:${endTs}:R>`, inline: true }
-  ];
+  );
   if (g.host_id) fields.push({ name: 'Организатор', value: `<@${g.host_id}>`, inline: true });
   const req = (g.required_roles || []);
   const exc = (g.excluded_roles || []);
@@ -163,3 +172,4 @@ function startLoop(client) {
 }
 
 module.exports = { buildEmbed, buildRow, checkEligibility, pickWinners, create, refreshCount, end, cancel, startLoop };
+
