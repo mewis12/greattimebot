@@ -8,6 +8,8 @@ const db = require('../shared/db');
 const daily = require('../bot/services/daily');
 const prefixXp = require('../bot/prefixCommands/xp');
 const { buildCatalog } = require('../dashboard/catalog');
+const prefixEvent = require('../bot/events/prefixCommands');
+const xpService = require('../bot/services/xp');
 
 const baseSettings = () => ({ xp: {
   levelBaseXp: 100,
@@ -97,6 +99,20 @@ test('Prefix command suppresses duplicate in-flight requests', async (t) => {
   };
   await Promise.all([command.run(ctx), command.run(ctx)]);
   assert.equal(replies.length, 1);
+});
+
+test('Message XP is skipped for !daily so atomic claim cannot be overwritten', async (t) => {
+  const originalSettings = db.getSettings;
+  const originalHandle = xpService.handleMessage;
+  t.after(() => { db.getSettings = originalSettings; xpService.handleMessage = originalHandle; });
+  db.getSettings = async () => ({ prefix: '!', xp: {} });
+  let automaticCalls = 0;
+  xpService.handleMessage = async () => { automaticCalls++; };
+  const baseMessage = { guild: { id: 'guild-event' }, author: { bot: false }, content: '!daily' };
+  await prefixEvent.execute(baseMessage, { prefixCommands: new Map() });
+  assert.equal(automaticCalls, 0);
+  await prefixEvent.execute({ ...baseMessage, content: '!hello' }, { prefixCommands: new Map() });
+  assert.equal(automaticCalls, 1);
 });
 
 test('Dashboard validates and persists Daily Rewards settings', async (t) => {

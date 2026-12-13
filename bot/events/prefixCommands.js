@@ -19,13 +19,19 @@ module.exports = {
     if (!message.guild || message.author.bot) return;
 
     const settings = await db.getSettings(message.guild.id);
+    const prefix = settings.prefix || '!';
+    const isDailyCommand = message.content.startsWith(prefix) &&
+      (message.content.slice(prefix.length).trim().split(/\s+/)[0] || '').toLowerCase() === 'daily';
 
-    // Автоматическое начисление XP за сообщения (с кулдауном внутри сервиса).
-    xpService.handleMessage(message, settings).catch((e) => console.error('[xp] message:', e.message));
+    // Daily обновляет XP атомарно в Postgres. Не запускаем параллельно обычное
+    // начисление за это же сообщение, иначе старый read→write путь мог бы
+    // перезаписать результат ежедневной награды.
+    if (!isDailyCommand) {
+      xpService.handleMessage(message, settings).catch((e) => console.error('[xp] message:', e.message));
+    }
 
     if (!client.prefixCommands || client.prefixCommands.size === 0) return;
 
-    const prefix = settings.prefix || '!';
     if (!message.content.startsWith(prefix)) return;
 
     const parts = message.content.slice(prefix.length).trim().split(/\s+/);
