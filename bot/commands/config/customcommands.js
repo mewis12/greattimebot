@@ -3,7 +3,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const db = require('../../../shared/db');
 
-const RESERVED = new Set(['cc', 'help', 'config', 'ban', 'mute', 'xp']);
+const RESERVED = new Set(['cc', 'help', 'config', 'ban', 'mute', 'xp', 'daily']);
 
 module.exports = {
   data: new SlashCommandBuilder()
