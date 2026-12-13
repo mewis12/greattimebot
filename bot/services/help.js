@@ -12,7 +12,7 @@ function buildHelpEmbed() {
     .addFields(
       { name: '🛡️ Anti-Crash', value: '`whitelist add/remove/list` · `security`' },
       { name: '💾 Backup', value: '`backup create/list/restore/delete` · `restore <id>`' },
-      { name: '⭐ XP и уровни', value: '`xp` · `leaderxp` · `daily` · `addxp` · `removexp` · `setxp`' },
+      { name: '⭐ XP и уровни', value: '`xp` · `achievements` · `leaderxp` · `daily` · `addxp` · `removexp` · `setxp`' },
       { name: '🔨 Модерация', value: '`ban` · `unban` · `mute` · `unmute` · `checkmute` · `kick` · `warn` · `warns` · `unwarn` · `history` · `purge` · `lock` · `unlock` · `slowmode` · `role` · `nick` · `staffstats`' },
       { name: '⚙️ Конфигурация', value: '`config set/get/list` · `security`' },
       { name: '🎫 Тикеты', value: '`ticketpanel` · `close`' },
@@ -23,3 +23,4 @@ function buildHelpEmbed() {
 }
 
 module.exports = { buildHelpEmbed };
+

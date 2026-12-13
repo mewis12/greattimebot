@@ -18,7 +18,8 @@ test('Midnight profile keeps account data and adds XP progress and Daily status'
     setXpFormula: db.setXpFormula,
     getXpRank: db.getXpRank,
     getWarnings: db.getWarnings,
-    getModHistory: db.getModHistory
+    getModHistory: db.getModHistory,
+    getAchievementStats: db.getAchievementStats
   };
   t.after(() => Object.assign(db, originals));
 
@@ -28,6 +29,10 @@ test('Midnight profile keeps account data and adds XP progress and Daily status'
   db.getXpRank = async () => ({ xp: 2_775, level: 99, rank: 2, daily_claimed_at: Date.now() });
   db.getWarnings = async () => [{ id: 1 }];
   db.getModHistory = async () => [{ type: 'ban' }, { type: 'mute' }, { type: 'kick' }];
+  db.getAchievementStats = async () => ({
+    dailyCount: 1, messageCount: 42, voiceMinutes: 0, giveawayWins: 0,
+    dailyTimestamps: [Date.now()]
+  });
 
   const everyone = { id: 'guild-1', position: 0 };
   const moderator = { id: 'role-1', position: 3 };
@@ -58,6 +63,7 @@ test('Midnight profile keeps account data and adds XP progress and Daily status'
   assert.match(data.description, /`user-1`/);
   assert.match(data.fields.find((field) => field.name === '📊 Уровень').value, /25%/);
   assert.match(data.fields.find((field) => field.name === '🎁 Daily Rewards').value, /снова/);
+  assert.match(data.fields.find((field) => field.name === '🏅 Достижения').value, /Первый Daily/);
   assert.equal(data.fields.find((field) => field.name === '🎭 Роли · 1').value, '<@&role-1>');
   assert.match(data.footer.text, /GreatTime/);
 });

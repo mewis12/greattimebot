@@ -4,6 +4,7 @@
 
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const db = require('../../shared/db');
+const achievements = require('./achievements');
 
 const KEY_PERMS = [
   [PermissionFlagsBits.Administrator, 'Администратор'],
@@ -58,6 +59,14 @@ async function buildUserEmbed(guild, user) {
 
   const xp = Number(rankInfo.xp || 0);
   const level = db.xpToLevel(xp);
+  const achievementProfile = await achievements.getProfile(guild.id, user.id, {
+    settings,
+    xp,
+    level
+  }).catch((error) => {
+    console.error('[userinfo] achievements:', error.message);
+    return null;
+  });
   const nextAt = db.levelToXp(level + 1);
   const currentAt = db.levelToXp(level);
   const span = Math.max(1, nextAt - currentAt);
@@ -75,7 +84,8 @@ async function buildUserEmbed(guild, user) {
       { name: '📊 Уровень', value: `**${level}** · **${xp.toLocaleString('ru-RU')} XP**\n${progressBar(progress)} ${Math.round(progress * 100)}%`, inline: false },
       { name: '🏆 Позиция', value: `**#${rankInfo.rank}**\nиз участников с XP`, inline: true },
       { name: '🎁 Daily Rewards', value: dailyLine(rankInfo, settings), inline: true },
-      { name: '📅 Аккаунт', value: accountLine(user, member), inline: true }
+      { name: '📅 Аккаунт', value: accountLine(user, member), inline: true },
+      achievements.profileField(achievementProfile)
     );
 
   if (member) {

@@ -398,6 +398,50 @@ async function getXpRank(g, u) {
   };
 }
 
+/**
+ * Сводка для системы достижений. Читаем только существующие таблицы XP и
+ * розыгрышей — отдельная таблица достижений не нужна, поэтому прогресс не
+ * теряется при перезапуске и схема базы остаётся совместимой.
+ */
+async function getAchievementStats(g, u) {
+  const countReason = async (reason) => {
+    const { count, error } = await supabase.from('xp_history')
+      .select('id', { count: 'exact', head: true })
+      .eq('guild_id', g).eq('user_id', u).eq('reason', reason);
+    if (error) console.error('[db] getAchievementStats:', error.message);
+    return Number(count || 0);
+  };
+
+  const dailyRows = supabase.from('xp_history')
+    .select('created_at').eq('guild_id', g).eq('user_id', u).eq('reason', 'daily')
+    .order('created_at', { ascending: false }).limit(90);
+  const giveawayRows = supabase.from('giveaways')
+    .select('winner_ids').eq('guild_id', g).eq('ended', true).eq('cancelled', false).limit(1000);
+
+  const [dailyCount, messageCount, voiceCount, dailyResult, giveawayResult] = await Promise.all([
+    countReason('daily'),
+    countReason('message'),
+    countReason('voice'),
+    dailyRows,
+    giveawayRows
+  ]);
+
+  if (dailyResult.error) console.error('[db] getAchievementStats daily:', dailyResult.error.message);
+  if (giveawayResult.error) console.error('[db] getAchievementStats giveaways:', giveawayResult.error.message);
+  const giveawayWins = (giveawayResult.data || []).reduce((total, row) => {
+    const winners = Array.isArray(row.winner_ids) ? row.winner_ids : [];
+    return total + winners.filter((id) => String(id) === String(u)).length;
+  }, 0);
+
+  return {
+    dailyCount,
+    messageCount,
+    voiceMinutes: voiceCount,
+    dailyTimestamps: (dailyResult.data || []).map((row) => Number(row.created_at)).filter(Number.isFinite),
+    giveawayWins
+  };
+}
+
 // ---- Whitelist ----
 async function whitelistAdd(g, u, by) {
   const { error } = await supabase.from('whitelist')
@@ -661,7 +705,7 @@ module.exports = {
   openTicket, closeTicket, findOpenTicket,
   addReactionRole, findReactionRole, listReactionRoles, listReactionRolesForMessage, deleteReactionRole,
   // XP
-  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, setXpFormula, xpToLevel, levelToXp,
+  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, getAchievementStats, setXpFormula, xpToLevel, levelToXp,
   // Whitelist
   whitelistAdd, whitelistRemove, whitelistHas, whitelistList,
   // Мод-история
@@ -671,3 +715,4 @@ module.exports = {
   // Backups
   saveBackup, listBackups, getBackup, getLatestBackup, deleteBackup
 };
+

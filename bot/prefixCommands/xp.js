@@ -4,6 +4,7 @@ const { PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const db = require('../../shared/db');
 const xpService = require('../services/xp');
 const daily = require('../services/daily');
+const achievements = require('../services/achievements');
 const { fetchUser } = require('../../shared/resolve');
 
 // Не запускаем несколько сетевых запросов для одной пары сервер/пользователь
@@ -47,6 +48,23 @@ module.exports = [
       if (!target) return ctx.error('Пользователь не найден. Укажи упоминание или ID.');
       const row = await db.getXpRank(ctx.guild.id, target.id);
       await ctx.reply({ embeds: [xpService.buildXpEmbed(target, row, ctx.settings)] });
+    }
+  },
+  {
+    name: 'achievements',
+    aliases: ['ach', 'badges'],
+    description: 'Показать достижения и прогресс значков',
+    async run(ctx) {
+      const target = ctx.args[0] ? await fetchUser(ctx.client, ctx.args[0]) : ctx.author;
+      if (!target) return ctx.error('Пользователь не найден. Укажи упоминание или ID.');
+      db.setXpFormula(ctx.settings.xp.levelBaseXp, ctx.settings.xp.levelExponent);
+      const row = await db.getXpRank(ctx.guild.id, target.id);
+      const profile = await achievements.getProfile(ctx.guild.id, target.id, {
+        settings: ctx.settings,
+        xp: row.xp,
+        level: db.xpToLevel(Number(row.xp || 0))
+      });
+      await ctx.reply({ embeds: [achievements.buildAchievementsEmbed(target, profile)] });
     }
   },
   {
@@ -107,3 +125,4 @@ module.exports = [
     }
   }
 ];
+
