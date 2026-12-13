@@ -18,4 +18,3 @@ function safeEqual(left, right) {
 }
 
 module.exports = { isOwner, createCsrfToken, safeEqual };
-

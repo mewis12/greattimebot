@@ -174,4 +174,3 @@ pm2 restart all
   `GUILD_ID` в .env).
 - **Дашборд не открывается снаружи** — проверь Ingress-правило на порт 3000 и что
   процесс `greattime-dashboard` запущен (`pm2 list`).
-

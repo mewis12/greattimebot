@@ -17,4 +17,3 @@ test('CSRF tokens are unpredictable and compared safely', () => {
   assert.equal(safeEqual(token, token + 'x'), false);
   assert.equal(safeEqual(token, undefined), false);
 });
-

@@ -196,4 +196,3 @@ app.use('/dashboard/:guildId', requireOwner, async (req, res, next) => {
 if (require.main === module) app.listen(PORT, () => console.log(`[dashboard] Запущен: http://localhost:${PORT}`));
 
 module.exports = { app, isOwner, createCsrfToken, safeEqual };
-
