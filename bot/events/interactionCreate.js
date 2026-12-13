@@ -13,6 +13,7 @@ const staff = require('../services/staff');
 const ticketlog = require('../services/ticketlog');
 const giveaways = require('../services/giveaways');
 const { stylePayload } = require('../services/messages');
+const ticketLocks = new Map();
 
 module.exports = {
   name: 'interactionCreate',
@@ -25,8 +26,17 @@ module.exports = {
       if (interaction.inGuild()) {
         let dmp = null;
         try { dmp = command.data.toJSON().default_member_permissions; } catch { /* нет ограничения */ }
+        if (command.cooldownSec) {
+          const remain = staff.publicCooldownRemaining(interaction.member, interaction.commandName, command.cooldownSec);
+          if (remain > 0) return interaction.reply(stylePayload({ content: `⏳ Подожди ${remain} сек перед повтором.`, ephemeral: true })).catch(() => {});
+          staff.markPublicCooldown(interaction.member, interaction.commandName);
+        }
         if (dmp) {
           const settings = await db.getSettings(interaction.guild.id);
+          if (command.strictPermission && interaction.user.id !== interaction.guild.ownerId &&
+              !interaction.member.permissions.has(BigInt(dmp))) {
+            return interaction.reply(stylePayload({ content: '⛔ Для этой операции нужно реальное Discord-разрешение.', ephemeral: true })).catch(() => {});
+          }
           if (!staff.passes(interaction.member, settings, BigInt(dmp), false, interaction.commandName)) {
             return interaction.reply(stylePayload({ content: settings.messages.noPermission || '⛔ Недостаточно прав для этой команды.', ephemeral: true })).catch(() => {});
           }
@@ -75,6 +85,14 @@ module.exports = {
 
 async function openTicket(interaction, opts = {}) {
   const guild = interaction.guild;
+  const lockKey = `${guild.id}:${interaction.user.id}`;
+  if (ticketLocks.has(lockKey)) {
+    return interaction.reply(stylePayload({ content: '⏳ Тикет уже создаётся, подожди немного.', ephemeral: true }));
+  }
+  let release;
+  const lock = new Promise((resolve) => { release = resolve; });
+  ticketLocks.set(lockKey, lock);
+  try {
   const settings = await db.getSettings(guild.id);
   const cfg = settings.tickets;
 
@@ -125,6 +143,10 @@ async function openTicket(interaction, opts = {}) {
   });
 
   await interaction.reply(stylePayload({ content: `Тикет создан: ${channel}`, ephemeral: true }));
+  } finally {
+    release();
+    if (ticketLocks.get(lockKey) === lock) ticketLocks.delete(lockKey);
+  }
 }
 
 async function giveawayEntry(interaction) {
@@ -148,4 +170,3 @@ async function closeTicket(interaction) {
   await interaction.reply(stylePayload({ content: settings.tickets.closeMessage || 'Тикет закрывается через 5 секунд...' }));
   setTimeout(() => channel.delete().catch(() => {}), 5000);
 }
-

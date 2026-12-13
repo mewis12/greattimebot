@@ -14,6 +14,7 @@ module.exports = {
     .addSubcommand((s) => s.setName('get').setDescription('Показать настройку')
       .addStringOption((o) => o.setName('key').setDescription('Ключ').setRequired(true)))
     .addSubcommand((s) => s.setName('list').setDescription('Все настраиваемые ключи')),
+  strictPermission: true,
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();

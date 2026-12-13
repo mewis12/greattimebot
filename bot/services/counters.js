@@ -84,12 +84,15 @@ async function createCounter(guild, type, template) {
 /** Удалить счётчик (и сам канал). */
 async function removeCounter(guild, channelId, deleteChannel = true) {
   const settings = await db.getSettings(guild.id);
-  const channels = ((settings.counters && settings.counters.channels) || []).filter((c) => c.id !== channelId);
+  const configured = (settings.counters && settings.counters.channels) || [];
+  if (!configured.some((c) => c.id === channelId)) return false;
+  const channels = configured.filter((c) => c.id !== channelId);
   await db.updateSettings(guild.id, { counters: { channels } });
   if (deleteChannel) {
     const ch = guild.channels.cache.get(channelId);
     if (ch) await ch.delete('Удаление счётчика').catch(() => {});
   }
+  return true;
 }
 
 module.exports = { TYPES, DEFAULT_TEMPLATE, updateGuildCounters, startCounterLoop, createCounter, removeCounter, counterName };

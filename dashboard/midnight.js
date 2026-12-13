@@ -24,8 +24,8 @@ const modules = [
 
 const rules = [
   ['Каналы и роли', [
-    ['channelDelete', 'Удаление каналов', 'Hash'], ['channelUpdate','Изменение каналов','PencilLine'],
-    ['roleDelete','Удаление ролей','BadgeMinus'], ['roleUpdate','Изменение ролей','ContactRound'],
+    ['channelCreate', 'Создание каналов', 'Hash'], ['channelDelete', 'Удаление каналов', 'Hash'], ['channelUpdate','Изменение каналов','PencilLine'],
+    ['roleCreate', 'Создание ролей', 'BadgePlus'], ['roleDelete','Удаление ролей','BadgeMinus'], ['roleUpdate','Изменение ролей','ContactRound'],
     ['memberRoleUpdate','Выдача опасных прав','BadgeAlert']
   ]],
   ['Участники', [

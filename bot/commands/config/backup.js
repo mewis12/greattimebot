@@ -14,6 +14,7 @@ module.exports = {
       .addIntegerOption((o) => o.setName('id').setDescription('ID backup-а').setRequired(true)))
     .addSubcommand((s) => s.setName('delete').setDescription('Удалить backup')
       .addIntegerOption((o) => o.setName('id').setDescription('ID backup-а').setRequired(true))),
+  strictPermission: true,
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
@@ -33,6 +34,9 @@ module.exports = {
       return interaction.reply(n ? `🗑️ Backup #${id} удалён.` : `Backup #${id} не найден.`);
     }
     if (sub === 'restore') {
+      if (interaction.user.id !== interaction.guild.ownerId && !interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+        return interaction.reply({ content: 'Восстановление backup доступно только участнику с реальным правом Manage Server.', ephemeral: true });
+      }
       const id = interaction.options.getInteger('id');
       const row = await db.getBackup(interaction.guild.id, id);
       if (!row) return interaction.reply({ content: `Backup #${id} не найден.`, ephemeral: true });

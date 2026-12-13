@@ -6,12 +6,13 @@
  * шлёт embed в канал логов модерации. Общая логика для slash и префикса.
  */
 
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const db = require('../../shared/db');
 const { sendModLog } = require('../../shared/modlog');
 const { humanizeDuration } = require('../../shared/duration');
 const { fill } = require('../../shared/text');
 const { stylePayload } = require('./messages');
+const permissions = require('./permissions');
 
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000; // лимит Discord на timeout
 
@@ -28,6 +29,14 @@ async function dmUser(client, userId, template, vars) {
 async function ban(guild, actor, targetId, durationMs, reason, settings) {
   reason = reason || 'Причина не указана';
   const member = await guild.members.fetch(targetId).catch(() => null);
+  const actorMember = await guild.members.fetch(actor.id).catch(() => null);
+  if (!member && actorMember && actorMember.id !== guild.ownerId &&
+      !actorMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+    return { ok: false, error: 'Для бана участника, которого нет на сервере, нужно реальное право Ban Members.' };
+  }
+  if (member && actorMember && !permissions.canModerateTarget(actorMember, member)) {
+    return { ok: false, error: 'Нельзя применить наказание к участнику с равной или более высокой ролью.' };
+  }
   if (member && !member.bannable) return { ok: false, error: 'Не могу забанить (роль выше моей или недостаточно прав).' };
 
   if (settings.moderation.dmOnPunish) {
@@ -83,6 +92,10 @@ async function mute(guild, actor, targetId, durationMs, reason, settings) {
   if (durationMs > MAX_TIMEOUT_MS) return { ok: false, error: 'Максимальный срок мута — 28 дней.' };
   const member = await guild.members.fetch(targetId).catch(() => null);
   if (!member) return { ok: false, error: 'Участник не найден на сервере.' };
+  const actorMember = await guild.members.fetch(actor.id).catch(() => null);
+  if (actorMember && !permissions.canModerateTarget(actorMember, member)) {
+    return { ok: false, error: 'Нельзя применить наказание к участнику с равной или более высокой ролью.' };
+  }
   if (!member.moderatable) return { ok: false, error: 'Не могу замьютить (роль выше моей или недостаточно прав).' };
 
   try {
@@ -157,4 +170,3 @@ async function sweepExpiredBans(client) {
 }
 
 module.exports = { ban, unban, mute, unmute, checkMute, sweepExpiredBans, MAX_TIMEOUT_MS };
-

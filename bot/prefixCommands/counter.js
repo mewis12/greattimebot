@@ -10,6 +10,7 @@ module.exports = {
   aliases: ['stats', 'счётчик'],
   description: '!counter create <тип> | list | remove <#канал>',
   permission: PermissionFlagsBits.ManageChannels,
+  strictPermission: true,
   async run(ctx) {
     const sub = (ctx.args[0] || '').toLowerCase();
     if (sub === 'create' || sub === 'add') {
@@ -23,8 +24,8 @@ module.exports = {
     if (sub === 'remove' || sub === 'delete') {
       const id = parseChannelId(ctx.args[1]);
       if (!id) return ctx.error('Использование: `!counter remove <#канал>`');
-      await counters.removeCounter(ctx.guild, id);
-      return ctx.reply('🗑️ Счётчик удалён.');
+      const removed = await counters.removeCounter(ctx.guild, id);
+      return ctx.reply(removed ? '🗑️ Счётчик удалён.' : '⛔ Этот канал не зарегистрирован как счётчик.');
     }
     if (sub === 'list' || !sub) {
       const settings = await db.getSettings(ctx.guild.id);

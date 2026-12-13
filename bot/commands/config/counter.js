@@ -16,6 +16,7 @@ module.exports = {
     .addSubcommand((s) => s.setName('list').setDescription('Список счётчиков'))
     .addSubcommand((s) => s.setName('remove').setDescription('Удалить счётчик')
       .addChannelOption((o) => o.setName('channel').setDescription('Канал-счётчик').setRequired(true))),
+  strictPermission: true,
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
@@ -32,8 +33,8 @@ module.exports = {
     }
     if (sub === 'remove') {
       const ch = interaction.options.getChannel('channel');
-      await counters.removeCounter(interaction.guild, ch.id);
-      return interaction.reply({ content: '🗑️ Счётчик удалён.', ephemeral: true });
+      const removed = await counters.removeCounter(interaction.guild, ch.id);
+      return interaction.reply({ content: removed ? '🗑️ Счётчик удалён.' : '⛔ Этот канал не зарегистрирован как счётчик.', ephemeral: true });
     }
     const settings = await db.getSettings(interaction.guild.id);
     const list = (settings.counters && settings.counters.channels) || [];

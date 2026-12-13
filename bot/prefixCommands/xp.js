@@ -68,6 +68,7 @@ module.exports = [
     name: 'setxp',
     description: 'Полностью заменить XP пользователю (админ)',
     permission: PermissionFlagsBits.ManageGuild,
+    strictPermission: true,
     async run(ctx) {
       const target = ctx.args[0] ? await fetchUser(ctx.client, ctx.args[0]) : null;
       const value = parseInt(ctx.args[1], 10);
@@ -80,6 +81,7 @@ module.exports = [
     name: 'addxp',
     description: 'Добавить XP пользователю (админ)',
     permission: PermissionFlagsBits.ManageGuild,
+    strictPermission: true,
     async run(ctx) {
       const target = ctx.args[0] ? await fetchUser(ctx.client, ctx.args[0]) : null;
       const amount = parseInt(ctx.args[1], 10);
@@ -95,6 +97,7 @@ module.exports = [
     aliases: ['remxp'],
     description: 'Убрать XP у пользователя (админ)',
     permission: PermissionFlagsBits.ManageGuild,
+    strictPermission: true,
     async run(ctx) {
       const target = ctx.args[0] ? await fetchUser(ctx.client, ctx.args[0]) : null;
       const amount = parseInt(ctx.args[1], 10);
@@ -104,4 +107,3 @@ module.exports = [
     }
   }
 ];
-

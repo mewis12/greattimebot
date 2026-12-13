@@ -28,10 +28,10 @@ const DANGEROUS_PERMS = [
 const ACTION_MAP = {
   [AuditLogEvent.ChannelDelete]: { key: 'channelDelete', kind: 'delete-channel' },
   [AuditLogEvent.ChannelUpdate]: { key: 'channelUpdate', kind: 'update-channel' },
-  [AuditLogEvent.ChannelCreate]: { key: 'channelCreate', kind: 'noop' },
+  [AuditLogEvent.ChannelCreate]: { key: 'channelCreate', kind: 'create-channel' },
   [AuditLogEvent.RoleDelete]: { key: 'roleDelete', kind: 'delete-role' },
   [AuditLogEvent.RoleUpdate]: { key: 'roleUpdate', kind: 'update-role' },
-  [AuditLogEvent.RoleCreate]: { key: 'roleCreate', kind: 'noop' },
+  [AuditLogEvent.RoleCreate]: { key: 'roleCreate', kind: 'create-role' },
   [AuditLogEvent.GuildUpdate]: { key: 'guildUpdate', kind: 'update-guild' },
   [AuditLogEvent.MemberKick]: { key: 'memberKick', kind: 'member' },
   [AuditLogEvent.MemberPrune]: { key: 'memberPrune', kind: 'member' },
@@ -62,6 +62,11 @@ function bumpRate(guildId, userId, key, cfg) {
   const arr = (rateWindows.get(k) || []).filter((t) => now - t < windowMs);
   arr.push(now);
   rateWindows.set(k, arr);
+  if (rateWindows.size > 10_000) {
+    for (const [oldKey, values] of rateWindows) {
+      if (!values.length || now - values[values.length - 1] >= windowMs) rateWindows.delete(oldKey);
+    }
+  }
   return arr.length > (cfg.count || 3);
 }
 
@@ -83,6 +88,9 @@ async function punish(guild, userId, settings, reason) {
   const now = Date.now();
   if (now - (recentlyPunished.get(k) || 0) < 15 * 1000) return { skipped: true };
   recentlyPunished.set(k, now);
+  if (recentlyPunished.size > 10_000) {
+    for (const [oldKey, at] of recentlyPunished) if (now - at > 15 * 60 * 1000) recentlyPunished.delete(oldKey);
+  }
 
   const mode = settings.anticrash.punishment || 'timeout';
   const member = await guild.members.fetch(userId).catch(() => null);
@@ -125,6 +133,18 @@ async function tryRestore(entry, guild, settings, map, extra) {
   if (!settings.anticrash.autoRestore) return 'откат выключен';
   try {
     switch (map.kind) {
+      case 'create-channel': {
+        const channel = guild.channels.cache.get(entry.targetId);
+        if (!channel || !channel.deletable) return 'созданный канал уже недоступен для удаления';
+        await channel.delete('Anti-Crash: несанкционированное создание канала');
+        return 'несанкционированный канал удалён';
+      }
+      case 'create-role': {
+        const role = guild.roles.cache.get(entry.targetId);
+        if (!role || !role.editable) return 'созданная роль уже недоступна для удаления';
+        await role.delete('Anti-Crash: несанкционированное создание роли');
+        return 'несанкционированная роль удалена';
+      }
       case 'delete-channel': {
         const latest = await db.getLatestBackup(guild.id);
         const snap = latest && backup.findChannel(latest.data, entry.targetId);

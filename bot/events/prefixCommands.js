@@ -58,8 +58,18 @@ module.exports = {
     }
 
     const msg = settings.messages || {};
+    if (command.cooldownSec) {
+      const remain = staff.publicCooldownRemaining(message.member, command.name, command.cooldownSec);
+      if (remain > 0) return message.channel.send(stylePayload(`⏳ Подожди **${remain} сек** перед повтором.`, { kind: 'warning' })).catch(() => {});
+      staff.markPublicCooldown(message.member, command.name);
+    }
     // Проверки для стафф-команд: права, разрешённый канал, кулдаун.
     if (command.permission || command.adminOnly) {
+      if (command.strictPermission && command.permission &&
+          message.member.id !== message.guild.ownerId &&
+          !message.member.permissions.has(command.permission)) {
+        return message.channel.send(stylePayload('⛔ Для этой операции нужно реальное Discord-разрешение.', { kind: 'error' })).catch(() => {});
+      }
       if (!staff.passes(message.member, settings, command.permission || null, !!command.adminOnly, command.name)) {
         const text = command.adminOnly
           ? (msg.adminOnly || '⛔ Команда только для администраторов.')
@@ -88,4 +98,3 @@ module.exports = {
     }
   }
 };
-

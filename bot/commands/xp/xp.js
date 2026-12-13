@@ -36,6 +36,7 @@ module.exports = [
       .addUserOption((o) => o.setName('user').setDescription('Кому').setRequired(true))
       .addIntegerOption((o) => o.setName('amount').setDescription('Новое значение').setRequired(true).setMinValue(0))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    strictPermission: true,
     async execute(interaction) {
       const user = interaction.options.getUser('user');
       const value = interaction.options.getInteger('amount');
@@ -50,6 +51,7 @@ module.exports = [
       .addUserOption((o) => o.setName('user').setDescription('Кому').setRequired(true))
       .addIntegerOption((o) => o.setName('amount').setDescription('Сколько добавить').setRequired(true).setMinValue(1))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    strictPermission: true,
     async execute(interaction) {
       const user = interaction.options.getUser('user');
       const amount = interaction.options.getInteger('amount');
@@ -66,6 +68,7 @@ module.exports = [
       .addUserOption((o) => o.setName('user').setDescription('У кого').setRequired(true))
       .addIntegerOption((o) => o.setName('amount').setDescription('Сколько снять').setRequired(true).setMinValue(1))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+    strictPermission: true,
     async execute(interaction) {
       const user = interaction.options.getUser('user');
       const amount = interaction.options.getInteger('amount');
@@ -75,4 +78,3 @@ module.exports = [
     }
   }
 ];
-

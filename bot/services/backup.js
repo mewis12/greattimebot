@@ -10,6 +10,10 @@
 const { ChannelType, OverwriteType } = require('discord.js');
 const db = require('../../shared/db');
 
+const MAX_RESTORE_ROLES = 100;
+const MAX_RESTORE_CHANNELS = 200;
+const VALID_CHANNEL_TYPES = new Set(Object.values(ChannelType));
+
 // Когда для каждого сервера последний раз снимали backup (в памяти).
 const lastBackupAt = new Map();
 
@@ -76,6 +80,7 @@ async function takeBackup(guild, kind = 'auto') {
 
 /** Пересоздать канал из снимка (для отката удаления). Возвращает новый канал или null. */
 async function restoreChannel(guild, snap, reason = 'Anti-Crash restore') {
+  if (!snap || typeof snap.name !== 'string' || !VALID_CHANNEL_TYPES.has(snap.type)) return null;
   const overwrites = (snap.overwrites || [])
     .filter((o) => o.type === OverwriteType.Role ? guild.roles.cache.has(o.id) : true)
     .map((o) => ({ id: o.id, type: o.type, allow: BigInt(o.allow), deny: BigInt(o.deny) }));
@@ -98,13 +103,16 @@ async function restoreChannel(guild, snap, reason = 'Anti-Crash restore') {
 
 /** Пересоздать роль из снимка. Возвращает новую роль или null. */
 async function restoreRole(guild, snap, reason = 'Anti-Crash restore') {
-  if (snap.managed) return null; // управляемые роли (боты/интеграции) не пересоздать
+  if (!snap || typeof snap.name !== 'string' || snap.managed || snap.id === guild.id) return null; // управляемые/@everyone роли не пересоздать
+  let permissions;
+  try { permissions = BigInt(snap.permissions); } catch { return null; }
+  if (permissions < 0n) return null;
   const role = await guild.roles.create({
     name: snap.name,
     color: snap.color,
     hoist: snap.hoist,
     mentionable: snap.mentionable,
-    permissions: BigInt(snap.permissions),
+    permissions,
     reason
   }).catch((e) => { console.error('[backup] restoreRole:', e.message); return null; });
   if (role) await role.setPosition(snap.position).catch(() => {});
@@ -125,8 +133,12 @@ function findRole(backupData, roleId) {
  */
 async function restoreFromBackup(guild, backupData) {
   const result = { rolesCreated: 0, channelsCreated: 0 };
+  if (!backupData || String(backupData.guildId) !== String(guild.id)) {
+    throw new Error('Backup принадлежит другому серверу.');
+  }
   // Роли — от нижних позиций к верхним, чтобы позиции легли ближе к оригиналу.
-  const roles = [...(backupData.roles || [])].sort((a, b) => a.position - b.position);
+  const roles = [...(Array.isArray(backupData.roles) ? backupData.roles : [])]
+    .slice(0, MAX_RESTORE_ROLES).sort((a, b) => a.position - b.position);
   for (const r of roles) {
     if (r.managed) continue;
     const exists = guild.roles.cache.has(r.id) || guild.roles.cache.some((x) => x.name === r.name);
@@ -134,7 +146,8 @@ async function restoreFromBackup(guild, backupData) {
     if (await restoreRole(guild, r)) result.rolesCreated++;
   }
   // Сначала категории, потом остальные каналы (чтобы parent существовал).
-  const channels = [...(backupData.channels || [])].sort((a, b) => {
+  const channels = [...(Array.isArray(backupData.channels) ? backupData.channels : [])]
+    .slice(0, MAX_RESTORE_CHANNELS).sort((a, b) => {
     const ca = a.type === ChannelType.GuildCategory ? 0 : 1;
     const cb = b.type === ChannelType.GuildCategory ? 0 : 1;
     return ca - cb || a.position - b.position;

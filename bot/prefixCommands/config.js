@@ -9,6 +9,7 @@ module.exports = {
   aliases: ['cfg'],
   description: '!config get <key> | set <key> <value> | list',
   permission: PermissionFlagsBits.ManageGuild,
+  strictPermission: true,
   async run(ctx) {
     const sub = (ctx.args[0] || '').toLowerCase();
     if (sub === 'set') {

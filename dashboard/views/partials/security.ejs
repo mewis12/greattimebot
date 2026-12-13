@@ -23,7 +23,7 @@
         <path id="ac-symbol" d="<%= ac.enabled?'M41 56L55 70L82 42':'M60 39V61 M60 73V74' %>" fill="none" stroke="white" stroke-width="8" stroke-linecap="square"/>
       </svg>
     </div>
-    <div class="score"><strong><b id="ac-count"><%= ac.enabled ? rules.flatMap(g=>g[1]).filter(([k])=>ac.protect[k]).length : 0 %></b><span> / 12</span></strong><small>Активных правил</small></div>
+    <div class="score"><strong><b id="ac-count"><%= ac.enabled ? rules.flatMap(g=>g[1]).filter(([k])=>ac.protect[k]).length : 0 %></b><span> / <%= rules.flatMap(g=>g[1]).length %></span></strong><small>Активных правил</small></div>
   </div>
   <div class="securegrid">
     <section class="panel rules">
@@ -96,7 +96,7 @@
     <fieldset>
               <legend>Лимиты для всех участников</legend>
               <small class="muted">Если кто-то (включая доверенных) превышает лимит за окно времени — бот всё равно вмешается. Защита на случай угнанного аккаунта админа.</small>
-              <% [['channelDelete','Удаление каналов'],['roleDelete','Удаление ролей'],['memberKick','Кики']].forEach(function(p){ var l = settings.anticrash.limits[p[0]] || {count:3,windowSec:30}; %>
+              <% [['channelCreate','Создание каналов'],['channelDelete','Удаление каналов'],['roleCreate','Создание ролей'],['roleDelete','Удаление ролей'],['memberKick','Кики'],['memberBanAdd','Баны'],['memberPrune','Массовый prune'],['webhookDelete','Удаление вебхуков'],['webhookUpdate','Изменение вебхуков'],['memberRoleUpdate','Выдача опасных ролей'],['botAdd','Добавление ботов']].forEach(function(p){ var l = settings.anticrash.limits[p[0]] || {count:3,windowSec:30}; %>
                 <div class="grid2">
                   <label><%= p[1] %> — макс. кол-во<input type="number" name="lim_<%= p[0] %>_count" min="1" value="<%= l.count %>" /></label>
                   <label>за окно (сек)<input type="number" name="lim_<%= p[0] %>_window" min="5" value="<%= l.windowSec %>" /></label>

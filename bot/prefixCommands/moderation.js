@@ -5,6 +5,7 @@ const mod = require('../services/moderation');
 const db = require('../../shared/db');
 const { parseDuration, humanizeDuration } = require('../../shared/duration');
 const { parseUserId } = require('../../shared/resolve');
+const permissions = require('../services/permissions');
 
 const actorOf = (ctx) => ({ id: ctx.author.id, tag: ctx.author.tag });
 
@@ -120,6 +121,7 @@ module.exports = [
       const reason = ctx.args.slice(1).join(' ') || 'Причина не указана';
       const member = await ctx.guild.members.fetch(targetId).catch(() => null);
       if (!member) return ctx.error('Участник не найден.');
+      if (!permissions.canModerateTarget(ctx.member, member)) return ctx.error('Нельзя кикнуть участника с равной или более высокой ролью.');
       if (!member.kickable) return ctx.error('Не могу кикнуть (роль выше моей?).');
       await member.kick(reason).catch(() => {});
       await db.addModAction({ guild_id: ctx.guild.id, type: 'kick', target_id: targetId, moderator: ctx.author.id, reason, active: false });

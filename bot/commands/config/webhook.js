@@ -12,6 +12,7 @@ module.exports = {
     .addStringOption((o) => o.setName('name').setDescription('Имя отправителя (опц.)'))
     .addStringOption((o) => o.setName('avatar').setDescription('URL аватара (опц.)'))
     .addBooleanOption((o) => o.setName('embed').setDescription('Оформить как embed')),
+  strictPermission: true,
 
   async execute(interaction) {
     const channel = interaction.options.getChannel('channel');

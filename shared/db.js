@@ -136,7 +136,7 @@ function defaultSettings() {
       protect: {
         channelDelete: true, channelUpdate: true,
         roleDelete: true, roleUpdate: true,
-        channelCreate: false, roleCreate: false,
+        channelCreate: true, roleCreate: true,
         guildUpdate: true,          // имя/иконка/баннер сервера
         webhookDelete: true, webhookUpdate: true,
         memberKick: true, memberBanAdd: true, memberPrune: true,
@@ -148,7 +148,15 @@ function defaultSettings() {
       limits: {
         channelDelete: { count: 3, windowSec: 30 },
         roleDelete: { count: 3, windowSec: 30 },
-        memberKick: { count: 3, windowSec: 30 }
+        channelCreate: { count: 3, windowSec: 30 },
+        roleCreate: { count: 3, windowSec: 30 },
+        memberKick: { count: 3, windowSec: 30 },
+        memberBanAdd: { count: 3, windowSec: 30 },
+        memberPrune: { count: 2, windowSec: 60 },
+        webhookDelete: { count: 3, windowSec: 30 },
+        webhookUpdate: { count: 5, windowSec: 30 },
+        memberRoleUpdate: { count: 3, windowSec: 30 },
+        botAdd: { count: 1, windowSec: 60 }
       }
     },
     // Стафф-роли: кто считается персоналом и имеет доступ к командам мод/настроек.
@@ -298,8 +306,8 @@ async function listReactionRoles(g) {
   if (error) console.error('[db] listReactionRoles:', error.message);
   return data || [];
 }
-async function deleteReactionRole(id) {
-  const { error } = await supabase.from('reaction_roles').delete().eq('id', id);
+async function deleteReactionRole(guildId, id) {
+  const { error } = await supabase.from('reaction_roles').delete().eq('guild_id', guildId).eq('id', id);
   if (error) console.error('[db] deleteReactionRole:', error.message);
 }
 
@@ -663,4 +671,3 @@ module.exports = {
   // Backups
   saveBackup, listBackups, getBackup, getLatestBackup, deleteBackup
 };
-

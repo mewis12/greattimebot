@@ -4,6 +4,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const db = require('../../../shared/db');
 const { sendModLog } = require('../../../shared/modlog');
 const { fill } = require('../../../shared/text');
+const permissions = require('../../services/permissions');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -19,6 +20,9 @@ module.exports = {
     const member = await interaction.guild.members.fetch(user.id).catch(() => null);
 
     if (!member) return interaction.reply({ content: 'Участник не найден на сервере.', ephemeral: true });
+    if (!permissions.canModerateTarget(interaction.member, member)) {
+      return interaction.reply({ content: 'Нельзя кикнуть участника с равной или более высокой ролью.', ephemeral: true });
+    }
     if (!member.kickable) {
       return interaction.reply({ content: 'Не могу кикнуть этого участника (роль выше моей?).', ephemeral: true });
     }

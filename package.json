@@ -14,12 +14,12 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.4",
-    "concurrently": "^9.0.1",
-    "discord.js": "^14.16.3",
-    "dotenv": "^16.4.5",
+    "@supabase/supabase-js": "^2.120.0",
+    "concurrently": "^9.2.5",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
-    "express": "^4.21.0",
-    "express-session": "^1.18.1"
+    "express": "^4.22.3",
+    "express-session": "^1.19.0"
   }
 }
