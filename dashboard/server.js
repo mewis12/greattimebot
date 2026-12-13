@@ -14,14 +14,18 @@ require('dotenv').config();
 const db = require('../shared/db');
 const settingsRoutes = require('./routes/settings');
 const { buildCatalog, stats } = require('./catalog');
+const { isOwner, createCsrfToken, safeEqual } = require('./security');
 
 // Каталог команд строим один раз при старте (список статичен в рамках процесса).
 const COMMAND_CATALOG = buildCatalog();
 const COMMAND_STATS = stats(COMMAND_CATALOG);
 
 const app = express();
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const { CLIENT_ID, CLIENT_SECRET, OAUTH_REDIRECT_URI, SESSION_SECRET, DISCORD_TOKEN } = process.env;
+const { CLIENT_ID, CLIENT_SECRET, OAUTH_REDIRECT_URI, SESSION_SECRET, DISCORD_TOKEN, OWNER_DISCORD_ID } = process.env;
+if (!OWNER_DISCORD_ID || !/^\d{17,20}$/.test(OWNER_DISCORD_ID)) throw new Error('OWNER_DISCORD_ID must be set to the owner Discord user ID');
+if (!SESSION_SECRET && process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET must be set in production');
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const SCOPES = ['identify', 'guilds'];
@@ -66,8 +70,21 @@ app.use(session({
   secret: SESSION_SECRET || 'dev-secret-change-me',
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 7 * 24 * 3600 * 1000 }
+  cookie: { maxAge: 7 * 24 * 3600 * 1000, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' }
 }));
+
+function requireOwner(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  if (!isOwner(req.session.user, OWNER_DISCORD_ID)) return res.status(403).send('Доступ разрешён только владельцу панели.');
+  if (!req.session.csrfToken) req.session.csrfToken = createCsrfToken();
+  next();
+}
+function verifyCsrf(req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  const submitted = req.get('x-csrf-token') || req.body?._csrf;
+  if (!safeEqual(submitted, req.session.csrfToken)) return res.status(403).send('Недействительный CSRF-токен.');
+  next();
+}
 
 const INVITE_URL = CLIENT_ID
   ? `https://discord.com/oauth2/authorize?client_id=${CLIENT_ID}&permissions=8&scope=bot%20applications.commands`
@@ -76,22 +93,18 @@ const INVITE_URL = CLIENT_ID
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
   res.locals.inviteUrl = INVITE_URL;
+  res.locals.csrfToken = req.session.csrfToken || null;
   next();
 });
 
-function requireAuth(req, res, next) {
-  if (!req.session.user) return res.redirect('/login');
-  next();
-}
-
-app.get('/', (req, res) => res.render('index'));
+app.get('/', requireOwner, (req, res) => res.render('index'));
 
 // Публичные страницы: список всех команд и информация о боте.
-app.get('/commands', (req, res) => {
+app.get('/commands', requireOwner, (req, res) => {
   res.render('commands', { catalog: COMMAND_CATALOG, stats: COMMAND_STATS });
 });
 
-app.get('/bot', async (req, res) => {
+app.get('/bot', requireOwner, async (req, res) => {
   const [botUser, botGuilds] = await Promise.all([getBotUser(), getBotGuildIds()]);
   const avatar = botUser && botUser.avatar
     ? `https://cdn.discordapp.com/avatars/${botUser.id}/${botUser.avatar}.png?size=128`
@@ -105,16 +118,21 @@ app.get('/bot', async (req, res) => {
 
 app.get('/login', (req, res) => {
   if (!CLIENT_ID || !CLIENT_SECRET) return res.status(500).send('Не заданы CLIENT_ID / CLIENT_SECRET в .env');
+  const state = createCsrfToken();
+  req.session.oauthState = state;
   const url =
     `https://discord.com/oauth2/authorize?client_id=${CLIENT_ID}` +
     `&redirect_uri=${encodeURIComponent(OAUTH_REDIRECT_URI)}` +
+    `&state=${encodeURIComponent(state)}` +
     `&response_type=code&scope=${encodeURIComponent(SCOPES.join(' '))}`;
   res.redirect(url);
 });
 
 app.get('/auth/callback', async (req, res) => {
   const code = req.query.code;
-  if (!code) return res.redirect('/');
+  const state = req.query.state;
+  if (!code || !safeEqual(state, req.session.oauthState)) return res.status(400).send('Недействительный OAuth state.');
+  delete req.session.oauthState;
   try {
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
       method: 'POST',
@@ -133,27 +151,34 @@ app.get('/auth/callback', async (req, res) => {
       fetch(`${DISCORD_API}/users/@me/guilds`, auth).then((r) => r.json())
     ]);
 
-    req.session.user = { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar };
-    req.session.guilds = (Array.isArray(guilds) ? guilds : []).filter((g) => {
+    const user = { id: me.id, username: me.username, global_name: me.global_name, avatar: me.avatar };
+    if (!isOwner(user, OWNER_DISCORD_ID)) return res.status(403).send('Доступ разрешён только владельцу панели.');
+    const ownerGuilds = (Array.isArray(guilds) ? guilds : []).filter((g) => {
       if (g.owner) return true;
       try { return (BigInt(g.permissions) & ADMINISTRATOR) === ADMINISTRATOR; } catch { return false; }
     });
-    res.redirect('/dashboard');
+    req.session.regenerate((regenerateError) => {
+      if (regenerateError) return res.status(500).send('Ошибка создания защищённой сессии.');
+      req.session.user = user;
+      req.session.guilds = ownerGuilds;
+      req.session.csrfToken = createCsrfToken();
+      res.redirect('/dashboard');
+    });
   } catch (err) {
     console.error('[dashboard] OAuth ошибка:', err);
     res.status(500).send('Ошибка авторизации. Проверь redirect URI и секреты в .env.');
   }
 });
 
-app.get('/logout', (req, res) => { req.session.destroy(() => res.redirect('/')); });
+app.post('/logout', requireOwner, verifyCsrf, (req, res) => { req.session.destroy(() => res.redirect('/login')); });
 
-app.get('/dashboard', requireAuth, async (req, res) => {
+app.get('/dashboard', requireOwner, async (req, res) => {
   const botGuilds = await getBotGuildIds();
   const guilds = (req.session.guilds || []).map((g) => ({ ...g, botPresent: botGuilds.has(g.id) }));
   res.render('dashboard', { guilds });
 });
 
-app.use('/dashboard/:guildId', requireAuth, async (req, res, next) => {
+app.use('/dashboard/:guildId', requireOwner, async (req, res, next) => {
   const guild = (req.session.guilds || []).find((g) => g.id === req.params.guildId);
   if (!guild) return res.status(403).send('Нет доступа к этому серверу.');
   req.guild = guild;
@@ -166,6 +191,9 @@ app.use('/dashboard/:guildId', requireAuth, async (req, res, next) => {
     console.error('[dashboard] getSettings:', err);
     res.status(500).send('Ошибка чтения настроек из Supabase.');
   }
-}, settingsRoutes);
+}, verifyCsrf, settingsRoutes);
 
-app.listen(PORT, () => console.log(`[dashboard] Запущен: http://localhost:${PORT}`));
+if (require.main === module) app.listen(PORT, () => console.log(`[dashboard] Запущен: http://localhost:${PORT}`));
+
+module.exports = { app, isOwner, createCsrfToken, safeEqual };
+

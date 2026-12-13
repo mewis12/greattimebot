@@ -7,6 +7,7 @@
     "deploy": "node bot/deploy-commands.js",
     "bot": "node bot/index.js",
     "dashboard": "node dashboard/server.js",
+    "test": "node --test test/**/*.test.js",
     "start": "concurrently -n bot,web -c blue,green \"npm run bot\" \"npm run dashboard\""
   },
   "engines": {
@@ -22,3 +23,4 @@
     "express-session": "^1.18.1"
   }
 }
+

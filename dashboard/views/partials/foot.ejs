@@ -5,6 +5,17 @@
 
   <script>
     (function () {
+      var token = document.querySelector('meta[name="csrf-token"]');
+      if (!token) return;
+      document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function (form) {
+        var input = document.createElement('input');
+        input.type = 'hidden'; input.name = '_csrf'; input.value = token.content;
+        form.appendChild(input);
+      });
+    })();
+  </script>
+  <script>
+    (function () {
       var root = document.documentElement;
       root.classList.add('js');
       var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,3 +78,4 @@
   </script>
 </body>
 </html>
+
