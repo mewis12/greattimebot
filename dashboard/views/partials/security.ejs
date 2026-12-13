@@ -1,0 +1,148 @@
+<% const ac = settings.anticrash; %>
+<form method="POST" action="/dashboard/<%= guild.id %>/anticrash" id="ac-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="secintro">
+    <div>
+      <div class="eyebrow">Центр безопасности</div>
+      <h1>Anti-Crash</h1>
+      <label class="protect">
+        <input type="checkbox" name="anticrash_enabled" <%= ac.enabled ? 'checked' : '' %>>
+        <b id="ac-status"><%= ac.enabled?'Защита включена':'Защита выключена' %></b>
+      </label>
+    </div>
+    <div class="emblem">
+      <svg class="sigil" viewBox="-28 -29 176 176" aria-hidden="true">
+        <defs><linearGradient id="glass" x1="0" x2="1" y1="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".85"/><stop offset="1" stop-color="currentColor" stop-opacity=".14"/>
+        </linearGradient></defs>
+        <% [46,58,71,82].forEach((r,i)=>{ %>
+          <circle cx="60" cy="58" r="<%= r %>" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width=".6" stroke-dasharray="<%= i%2?'1 3':'90 6' %>"/>
+        <% }) %>
+        <path d="M60 7 Q80 19 103 21V54Q103 87 60 109Q17 87 17 54V21Q40 19 60 7Z" fill="url(#glass)" stroke="currentColor" stroke-width="2.4"/>
+        <path transform="translate(9 9) scale(.85)" d="M60 7 Q80 19 103 21V54Q103 87 60 109Q17 87 17 54V21Q40 19 60 7Z" stroke="currentColor" fill="none"/>
+        <path id="ac-symbol" d="<%= ac.enabled?'M41 56L55 70L82 42':'M60 39V61 M60 73V74' %>" fill="none" stroke="white" stroke-width="8" stroke-linecap="square"/>
+      </svg>
+    </div>
+    <div class="score"><strong><b id="ac-count"><%= ac.enabled ? rules.flatMap(g=>g[1]).filter(([k])=>ac.protect[k]).length : 0 %></b><span> / <%= rules.flatMap(g=>g[1]).length %></span></strong><small>Активных правил</small></div>
+  </div>
+  <div class="securegrid">
+    <section class="panel rules">
+      <div class="sect"><h2>Правила защиты</h2>
+        <button type="button" class="secondary" data-expand="reaction"><%- icon('SlidersHorizontal',16) %>Реакция</button>
+      </div>
+      <div class="filters">
+        <% rules.forEach(([title],i)=>{ %>
+          <button type="button" data-tab="<%= i %>" aria-pressed="<%= i===0 %>" class="<%= i===0?'on':'' %>"><%= title %></button>
+        <% }) %>
+      </div>
+      <% rules.forEach(([,items],i)=>{ %>
+        <div data-rules="<%= i %>">
+          <% for (const [key,label,glyph] of items) { %>
+            <label class="rule"><%- icon(glyph) %><span><%= label %></span>
+              <input type="checkbox" name="p_<%= key %>" <%= ac.protect[key]?'checked':'' %>>
+            </label>
+          <% } %>
+        </div>
+      <% }) %>
+      <div class="note"><%- icon('Info',16) %> Изменения вступят в силу после сохранения.</div>
+      <button class="btn" type="submit">Сохранить Anti-Crash</button>
+    </section>
+    <div class="protectcol">
+      <section class="panel tools">
+        <h2>Параметры</h2>
+        <% for(const [id,title,glyph] of [['reaction','Реакция на нарушение','Siren'],['trusted','Доверенные участники','UsersRound'],['limits','Лимиты действий','Timer']]) { %>
+          <button type="button" class="tool" data-expand="<%= id %>"><%- icon(glyph) %><%= title %><%- icon('ChevronRight',16) %></button>
+        <% } %>
+        <a class="tool" href="#backup"><%- icon('DatabaseBackup') %>Резервные копии<%- icon('ChevronRight',16) %></a>
+      </section>
+      <section class="panel last">
+        <div class="sect"><h2>Последняя копия</h2><%- icon('DatabaseBackup',20) %></div>
+        <p><%= backups.length ? new Date(Number(backups[0].created_at)).toLocaleString('ru-RU',{timeZone:'UTC'})+' UTC' : 'Копий пока нет' %></p>
+        <a class="link" href="/dashboard/<%= guild.id %>/overview#events">Открыть журнал <%- icon('ArrowRight',15) %></a>
+      </section>
+    </div>
+  </div>
+  <details id="reaction" class="panel options">
+    <summary>Реакция на нарушение и уведомления</summary>
+    <div class="grid2">
+              <label>Отдельный канал Anti-Crash (ID)<input type="text" name="ac_logChannelId" value="<%= settings.anticrash.logChannelId || '' %>" /><small>Куда слать отчёты о срабатываниях. Пусто → в канал логов модерации.</small></label>
+              <label>Наказание нарушителю
+                <select name="punishment">
+                  <% [['timeout','Timeout (снять роли + мут)'],['kick','Кик (снять роли + кик)'],['ban','Бан']].forEach(function(o){ %>
+                    <option value="<%= o[0] %>" <%= (settings.anticrash.punishment||'timeout') === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+                  <% }) %>
+                </select>
+                <small>Действие при срабатывании правила.</small>
+              </label>
+            </div>
+
+            <label>Длительность timeout (часов)<input type="number" name="punishTimeoutHours" min="0" max="672" value="<%= settings.anticrash.punishTimeoutHours %>" /><small>Только для режима «Timeout». Максимум 672 ч (28 дней).</small></label>
+
+            <div class="grid2">
+              <label class="switch"><input type="checkbox" name="autoRestore" <%= settings.anticrash.autoRestore ? 'checked' : '' %> /> Откатывать изменения</label>
+              <label class="switch"><input type="checkbox" name="stripRoles" <%= settings.anticrash.stripRoles ? 'checked' : '' %> /> Снимать все роли нарушителю</label>
+            </div>
+            <small class="muted"><b>Откат</b> — вернуть удалённый канал/роль из backup, отменить изменение, снять опасную роль, отменить бан. <b>Снятие ролей</b> — мгновенно обезоружить нарушителя (кроме управляемых ботом ролей).</small>
+
+            <div class="grid2">
+              <label class="switch"><input type="checkbox" name="alertOwner" <%= settings.anticrash.alertOwner ? 'checked' : '' %> /> Оповещать владельца в ЛС</label>
+              <label class="switch"><input type="checkbox" name="alertWhitelist" <%= settings.anticrash.alertWhitelist ? 'checked' : '' %> /> Оповещать всех из whitelist в ЛС</label>
+            </div>
+            <small class="muted">При каждом срабатывании в ЛС приходит отчёт (кто, что сделал, что бот предпринял) — владельцу и/или всем доверенным из whitelist, как получает владелец.</small>
+    <button class="btn" type="submit">Сохранить Anti-Crash</button>
+  </details>
+  <details class="panel options" id="limits">
+    <summary>Лимиты действий</summary>
+    <fieldset>
+              <legend>Лимиты для всех участников</legend>
+              <small class="muted">Если кто-то (включая доверенных) превышает лимит за окно времени — бот всё равно вмешается. Защита на случай угнанного аккаунта админа.</small>
+              <% [['channelCreate','Создание каналов'],['channelDelete','Удаление каналов'],['roleCreate','Создание ролей'],['roleDelete','Удаление ролей'],['memberKick','Кики'],['memberBanAdd','Баны'],['memberPrune','Массовый prune'],['webhookDelete','Удаление вебхуков'],['webhookUpdate','Изменение вебхуков'],['memberRoleUpdate','Выдача опасных ролей'],['botAdd','Добавление ботов']].forEach(function(p){ var l = settings.anticrash.limits[p[0]] || {count:3,windowSec:30}; %>
+                <div class="grid2">
+                  <label><%= p[1] %> — макс. кол-во<input type="number" name="lim_<%= p[0] %>_count" min="1" value="<%= l.count %>" /></label>
+                  <label>за окно (сек)<input type="number" name="lim_<%= p[0] %>_window" min="5" value="<%= l.windowSec %>" /></label>
+                </div>
+              <% }) %>
+            </fieldset>
+    <button class="btn" type="submit">Сохранить Anti-Crash</button>
+  </details>
+  <details class="panel options" id="trusted">
+    <summary>Доверенные роли и исключения</summary>
+    <label class="switch"><input type="checkbox" name="exemptStaffRoles" <%= settings.anticrash.exemptStaffRoles ? 'checked' : '' %> /> Не трогать стафф-роли (из раздела 👮 Стафф-роли)</label>
+            <small class="muted">Если включено — участники со стафф-ролями считаются доверенными и Anti-Crash их не наказывает (лимиты ниже и запрет на добавление ботов всё равно действуют).</small>
+
+            <label>Доверенные роли (whitelist по ролям), ID по одной на строку<textarea name="whitelistRoleIds" rows="2"><%= (settings.anticrash.whitelistRoleIds || []).join('\n') %></textarea><small>Участники с этими ролями игнорируются (кроме превышения лимитов ниже). Отдельных людей добавляй в whitelist внизу страницы.</small></label>
+    <button class="btn" type="submit">Сохранить Anti-Crash</button>
+  </details>
+  <details class="panel options">
+    <summary>Права бота и особенности защиты</summary>
+    <div class="notice"><b>Важно:</b> чтобы всё работало, у бота должны быть права <code>View Audit Log</code>, <code>Manage Channels</code>, <code>Manage Roles</code>, <code>Manage Server</code>, <code>Ban/Kick/Moderate Members</code>, а его роль — <b>выше</b> ролей нарушителей. И включи <b>💾 Backup</b> — из него бот восстанавливает удалённые каналы/роли.</div>
+    <small class="muted">«Выдача опасной роли» срабатывает, только если выданная роль реально имеет опасные права (Administrator, Manage Server/Roles/Channels, Ban/Kick и т.п.) — обычная роль не триггерит. «Добавление ботов» карается <b>даже если человек в whitelist</b>: добавленный бот сразу банится, а тот, кто его добавил — получает наказание. Только владелец сервера может добавлять ботов.</small>
+  </details>
+</form>
+<section class="panel options">
+  <h2>Доверенные участники · <%= whitelist.length %></h2>
+  <form method="POST" action="/dashboard/<%= guild.id %>/whitelist/add" class="inline-add">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="text" name="userId" placeholder="ID пользователя" />
+            <button class="btn small" type="submit">Добавить</button>
+          </form>
+          <% if (whitelist && whitelist.length) { %>
+            <table class="rr-table">
+              <thead><tr><th>Пользователь</th><th></th></tr></thead>
+              <tbody>
+                <% whitelist.forEach(function(w){ %>
+                  <tr>
+                    <td><code><%= w.user_id %></code></td>
+                    <td>
+                      <form method="POST" action="/dashboard/<%= guild.id %>/whitelist/remove">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="userId" value="<%= w.user_id %>" />
+                        <button class="btn danger small" type="submit">Убрать</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% } else { %><p class="muted">Доверенных участников пока нет.</p><% } %>
+</section>

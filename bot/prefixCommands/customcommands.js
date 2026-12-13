@@ -5,7 +5,7 @@ const db = require('../../shared/db');
 
 // Имена, которые нельзя занимать кастомной командой (встроенные разрулит бот раньше,
 // но лучше не давать их создавать, чтобы не путать).
-const RESERVED = new Set(['cc', 'customcommand', 'help', 'config', 'ban', 'mute', 'xp']);
+const RESERVED = new Set(['cc', 'customcommand', 'help', 'config', 'ban', 'mute', 'xp', 'daily']);
 
 module.exports = {
   name: 'cc',

@@ -92,6 +92,7 @@ module.exports = [
   {
     name: 'poll',
     description: 'Опрос: !poll Вопрос? | вар1 | вар2 ...',
+    cooldownSec: 10,
     async run(ctx) {
       const parts = ctx.args.join(' ').split('|').map((s) => s.trim()).filter(Boolean);
       if (!parts.length) return ctx.error('Использование: `!poll Вопрос? | вариант1 | вариант2`');

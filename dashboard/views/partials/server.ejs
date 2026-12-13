@@ -1,0 +1,9 @@
+<a href="/dashboard?choose=1" class="srv" title="Сменить сервер">
+  <span class="av">
+    <% if (current?.icon) { %>
+      <img src="https://cdn.discordapp.com/icons/<%= current.id %>/<%= current.icon %>.png?size=128" alt="">
+    <% } else { %><%- icon('MountainSnow',21) %><% } %>
+  </span>
+  <span><b><%= current?.name || 'Мои серверы' %></b><small><%= current ? 'Сменить сервер' : 'Выбрать сервер' %></small></span>
+  <%- icon('ChevronsUpDown',16) %>
+</a>

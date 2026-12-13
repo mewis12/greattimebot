@@ -51,9 +51,15 @@ create table if not exists xp (
   xp         bigint not null default 0,
   level      int    not null default 0,
   updated_at bigint not null default 0,
+  daily_claimed_at bigint,
   primary key (guild_id, user_id)
 );
+-- Для существующих инсталляций: таймер Daily Rewards хранится рядом с XP.
+alter table xp add column if not exists daily_claimed_at bigint;
 create index if not exists xp_leaderboard_idx on xp (guild_id, xp desc);
+-- Потолок уровня: XP после 100-го уровня продолжает копиться, но старые
+-- строки и новые записи больше не получают уровень выше 100.
+update xp set level = 100 where level > 100;
 
 -- История изменений XP (для аудита: кто и за что начислил/снял).
 create table if not exists xp_history (
@@ -66,6 +72,87 @@ create table if not exists xp_history (
   created_at bigint not null
 );
 create index if not exists xp_history_idx on xp_history (guild_id, user_id, created_at desc);
+
+-- ============================================================
+-- Daily Rewards: атомарная выдача XP и защита от гонок.
+-- ============================================================
+create or replace function public.claim_daily_reward(
+  p_guild_id text,
+  p_user_id text,
+  p_reward bigint,
+  p_cooldown_ms bigint,
+  p_level_base_xp numeric,
+  p_level_exponent numeric,
+  p_now_ms bigint
+)
+returns table(
+  claimed boolean,
+  old_xp bigint,
+  old_level int,
+  xp bigint,
+  level int,
+  claimed_at bigint,
+  next_claim_at bigint
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old_xp bigint;
+  v_old_level int;
+  v_last bigint;
+  v_new_xp bigint;
+  v_new_level int;
+begin
+  if p_reward < 0 or p_cooldown_ms <= 0 or p_level_base_xp <= 0 or p_level_exponent <= 0 then
+    raise exception 'Некорректные параметры Daily Rewards';
+  end if;
+
+  -- Создание строки и блокировка одной и той же строки сериализуют параллельные !daily.
+  insert into xp(guild_id, user_id, xp, level, updated_at, daily_claimed_at)
+    values (p_guild_id, p_user_id, 0, 0, p_now_ms, null)
+    on conflict (guild_id, user_id) do nothing;
+
+  select x.xp, x.daily_claimed_at
+    into v_old_xp, v_last
+    from xp x
+   where x.guild_id = p_guild_id and x.user_id = p_user_id
+   for update;
+
+  v_old_level := case
+    when v_old_xp < p_level_base_xp then 0
+    else least(100, floor(power(v_old_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int)
+  end;
+
+  if v_last is not null and v_last + p_cooldown_ms > p_now_ms then
+    return query select false, v_old_xp, v_old_level, v_old_xp, v_old_level,
+      v_last, v_last + p_cooldown_ms;
+    return;
+  end if;
+
+  v_new_xp := v_old_xp + p_reward;
+  v_new_level := case
+    when v_new_xp < p_level_base_xp then 0
+    else least(100, floor(power(v_new_xp::numeric / p_level_base_xp, 1 / p_level_exponent))::int)
+  end;
+
+  update xp
+     set xp = v_new_xp,
+         level = v_new_level,
+         updated_at = p_now_ms,
+         daily_claimed_at = p_now_ms
+   where guild_id = p_guild_id and user_id = p_user_id;
+
+  insert into xp_history(guild_id, user_id, delta, reason, actor, created_at)
+    values (p_guild_id, p_user_id, p_reward, 'daily', null, p_now_ms);
+
+  return query select true, v_old_xp, v_old_level, v_new_xp, v_new_level,
+    p_now_ms, p_now_ms + p_cooldown_ms;
+end;
+$$;
+revoke all on function public.claim_daily_reward(text, text, bigint, bigint, numeric, numeric, bigint) from public;
+grant execute on function public.claim_daily_reward(text, text, bigint, bigint, numeric, numeric, bigint) to service_role;
 
 -- ============================================================
 -- Whitelist (для Anti-Crash). Люди отсюда игнорируются системой.
@@ -199,3 +286,4 @@ alter table custom_commands enable row level security;
 alter table sticky_roles    enable row level security;
 alter table giveaways        enable row level security;
 alter table giveaway_entries enable row level security;
+

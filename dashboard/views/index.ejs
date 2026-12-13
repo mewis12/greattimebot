@@ -1,95 +1,15 @@
-<%- include('partials/head', { title: 'GreatTime Bot' }) %>
-
-<section class="hero">
-  <div class="emblem">
-    <img class="emblem-logo" src="/logo.png" alt="GreatTime"
-         onerror="var e=this.closest('.emblem'); if(e) e.classList.add('no-logo'); this.remove();" />
-    <div class="emblem-css">
-      <div class="ring"></div>
-      <div class="gt">GT</div>
-      <span class="diamond t"></span><span class="diamond b"></span>
-      <span class="diamond l"></span><span class="diamond r"></span>
-      <div class="orbit"><span class="spark"></span></div>
-    </div>
-  </div>
-
-  <span class="eyebrow">GreatTime • Discord Bot</span>
-  <h1>Раскали свой сервер<br>с <span class="accent">GreatTime</span></h1>
-  <p class="lead">
-    Anti-Crash защита, XP и уровни, модерация, бэкапы, логи, тикеты и вебхуки —
-    вся мощь в одной раскалённой панели.
-  </p>
-  <div class="hero-actions">
-    <% if (inviteUrl) { %>
-      <a class="btn big" href="<%= inviteUrl %>" target="_blank" rel="noopener">Добавить в Discord</a>
-    <% } else { %>
-      <a class="btn big" href="/login">Войти через Discord</a>
-    <% } %>
-    <a class="btn big ghost" href="/commands">Смотреть команды</a>
-  </div>
-  <div class="hero-stats">
-    <div><b>45+</b><span>команд</span></div>
-    <div><b>/ и !</b><span>оба режима</span></div>
-    <div><b>24/7</b><span>онлайн</span></div>
-  </div>
-
-  <div class="particles"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-</section>
-
-<section class="section" id="features">
-  <div class="section-head">
-    <span class="eyebrow">Возможности</span>
-    <h2>Вся мощь — в одном боте</h2>
-    <p class="lead">Каждая функция включается на дашборде. Бот подхватывает изменения сразу.</p>
-  </div>
-  <div class="features">
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><h3>Anti-Crash</h3><p>Анти-нюк: снятие ролей, timeout/бан и авто-откат удалённого через аудит-лог.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div><h3>Backup</h3><p>Авто-снимок структуры сервера и восстановление одной командой.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.9 21l1.2-6.8-5-4.9 6.9-1z"/></svg></div><h3>XP и уровни</h3><p>Опыт за сообщения и голосовые, топ, роли-награды за уровни.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l4 4"/><path d="M3 21l8.5-8.5"/><path d="M13 3l8 8-3 3-8-8z"/></svg></div><h3>Модерация</h3><p>Временные баны/муты, история, стафф-роли, каналы и кулдауны команд.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12"/></svg></div><h3>Тикеты</h3><p>Меню выбора типа обращения, свой текст на каждый тип, приватные каналы.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="6" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="18" r="1.4"/><path d="M9 6h12M9 12h12M9 18h12"/></svg></div><h3>Логи</h3><p>Отдельные каналы под роли, войс, модерацию, участников и тикеты.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div><h3>Вебхуки</h3><p>Отправка сообщений с кастомным именем и аватаром прямо из панели.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg></div><h3>Reaction-роли</h3><p>Роли по реакции с лимитом на пост и авто-снятием.</p></div>
-    <div class="card"><div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div><h3>Свои команды</h3><p>Кастомные команды с любым текстом ответа — прямо в панели.</p></div>
-  </div>
-</section>
-
-<section class="section" id="how">
-  <div class="section-head">
-    <span class="eyebrow">Как начать</span>
-    <h2>Три шага до огня</h2>
-  </div>
-  <div class="features steps-grid">
-    <div class="card"><div class="step-num">1</div><h3>Добавь бота</h3><p>Пригласи GreatTime на сервер и выдай права. Займёт минуту.</p></div>
-    <div class="card"><div class="step-num">2</div><h3>Настрой в панели</h3><p>Включи нужные модули на дашборде — бот подхватит сразу, без перезапуска.</p></div>
-    <div class="card"><div class="step-num">3</div><h3>Готово</h3><p>Сервер под защитой, с XP, логами и тикетами. Управляй через <code>/</code> и <code>!</code>.</p></div>
-  </div>
-</section>
-
-<section class="cta-banner">
-  <h2>Разжечь сервер?</h2>
-  <p class="lead">Добавь бота и настрой всё за пару минут.</p>
-  <div class="hero-actions" style="justify-content:center;">
-    <% if (inviteUrl) { %><a class="btn big" href="<%= inviteUrl %>" target="_blank" rel="noopener">Добавить в Discord</a><% } %>
-    <% if (user) { %><a class="btn big ghost" href="/dashboard">Мои серверы →</a><% } else { %><a class="btn big ghost" href="/login">Войти</a><% } %>
-  </div>
-</section>
-
-<script>
-  // 3D-наклон эмблемы за курсором.
-  (function () {
-    var em = document.querySelector('.emblem');
-    if (!em || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var hero = em.closest('.hero');
-    hero.addEventListener('mousemove', function (e) {
-      var r = hero.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5;
-      var y = (e.clientY - r.top) / r.height - 0.5;
-      em.style.transform = 'perspective(700px) rotateY(' + (x * 16) + 'deg) rotateX(' + (-y * 16) + 'deg)';
-    });
-    hero.addEventListener('mouseleave', function () { em.style.transform = ''; });
-  })();
-</script>
-
-<%- include('partials/foot') %>
+<%- include('partials/top',{title:'Вход'}) %>
+<main class="login">
+  <div class="backdrop"></div>
+  <div class="loginbrand"><%- include('partials/brand') %></div>
+  <section class="loginbox">
+    <div class="artmark"><%- icon('LockKeyhole',32) %></div>
+    <div class="eyebrow">Закрытая панель</div>
+    <h1>С возвращением</h1>
+    <p>Панель доступна только владельцу.<br>Используйте свой аккаунт Discord.</p>
+    <a class="primary discord" href="/auth/discord"><svg width="22" height="20" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 2Q7 1 9 1l.6 1.4q2.4-.5 4.8 0L15 1q2 .1 4 1 4 6 4 13-2.3 2-6 3.2l-1.4-2.1 2.4-1.3-.6-.5q-5.4 2.6-10.8 0l-.6.5 2.4 1.3L7 18.2Q3.3 17 1 15 1 8 5 2ZM6 10a2 2.4 0 1 0 4 0 2 2.4 0 1 0-4 0m8 0a2 2.4 0 1 0 4 0 2 2.4 0 1 0-4 0"/></svg> Войти через Discord</a>
+    <small><%- icon('ShieldCheck',15) %> Авторизация через Discord OAuth2</small>
+  </section>
+  <div class="loginbottom"><%- icon('LockKeyhole',14) %> Доступ по Discord ID <span>GreatTime · 2.0</span></div>
+</main>
+</body></html>

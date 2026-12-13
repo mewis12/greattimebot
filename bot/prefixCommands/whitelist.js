@@ -9,6 +9,7 @@ module.exports = {
   aliases: ['wl'],
   description: '!whitelist add|remove|list <user> — доверенные для Anti-Crash',
   permission: PermissionFlagsBits.Administrator,
+  strictPermission: true,
   async run(ctx) {
     const sub = (ctx.args[0] || '').toLowerCase();
     if (sub === 'add') {

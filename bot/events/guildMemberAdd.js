@@ -4,6 +4,7 @@ const db = require('../../shared/db');
 const { fill } = require('../../shared/text');
 const { sendCategoryLog } = require('../../shared/modlog');
 const counters = require('../services/counters');
+const { stylePayload } = require('../services/messages');
 
 module.exports = {
   name: 'guildMemberAdd',
@@ -19,10 +20,14 @@ module.exports = {
       }
     }
     if (s.welcome.enabled && s.welcome.dmMessage) {
-      member.send(fill(s.welcome.dmMessage, vars)).catch(() => {});
+      member.send(stylePayload(fill(s.welcome.dmMessage, vars), { kind: 'success', title: `Добро пожаловать на ${member.guild.name}` })).catch(() => {});
     }
     if (s.autorole.enabled && Array.isArray(s.autorole.roleIds)) {
-      for (const roleId of s.autorole.roleIds) member.roles.add(roleId).catch(() => {});
+      const me = member.guild.members.me;
+      for (const roleId of s.autorole.roleIds) {
+        const role = member.guild.roles.cache.get(roleId);
+        if (role && !role.managed && (!me || role.position < me.roles.highest.position)) member.roles.add(role).catch(() => {});
+      }
     }
     // Sticky Roles: вернуть роли, которые были у участника до выхода.
     if (s.stickyRoles && s.stickyRoles.enabled) {

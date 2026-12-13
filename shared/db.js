@@ -19,6 +19,10 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
 
+// XP продолжает накапливаться после достижения этого значения, но уровень
+// и награды всегда остаются на максимальном уровне.
+const MAX_LEVEL = 100;
+
 /** Дефолтные настройки одного сервера. Именно эту форму читают модули бота. */
 function defaultSettings() {
   return {
@@ -111,7 +115,13 @@ function defaultSettings() {
       levelExponent: 2,
       // Награды за уровни: [{ level: 5, roleId: 'выдать', removeRoleId: 'снять' }, ...]
       // roleId/removeRoleId — любой из них можно опустить (null).
-      levelRoles: []
+      levelRoles: [],
+      daily: {
+        enabled: true,
+        minXp: 500,
+        maxXp: 1500,
+        cooldownHours: 24
+      }
     },
     // Anti-Crash — защита от рейда со стороны персонала.
     anticrash: {
@@ -130,7 +140,7 @@ function defaultSettings() {
       protect: {
         channelDelete: true, channelUpdate: true,
         roleDelete: true, roleUpdate: true,
-        channelCreate: false, roleCreate: false,
+        channelCreate: true, roleCreate: true,
         guildUpdate: true,          // имя/иконка/баннер сервера
         webhookDelete: true, webhookUpdate: true,
         memberKick: true, memberBanAdd: true, memberPrune: true,
@@ -142,7 +152,15 @@ function defaultSettings() {
       limits: {
         channelDelete: { count: 3, windowSec: 30 },
         roleDelete: { count: 3, windowSec: 30 },
-        memberKick: { count: 3, windowSec: 30 }
+        channelCreate: { count: 3, windowSec: 30 },
+        roleCreate: { count: 3, windowSec: 30 },
+        memberKick: { count: 3, windowSec: 30 },
+        memberBanAdd: { count: 3, windowSec: 30 },
+        memberPrune: { count: 2, windowSec: 60 },
+        webhookDelete: { count: 3, windowSec: 30 },
+        webhookUpdate: { count: 5, windowSec: 30 },
+        memberRoleUpdate: { count: 3, windowSec: 30 },
+        botAdd: { count: 1, windowSec: 60 }
       }
     },
     // Стафф-роли: кто считается персоналом и имеет доступ к командам мод/настроек.
@@ -292,8 +310,8 @@ async function listReactionRoles(g) {
   if (error) console.error('[db] listReactionRoles:', error.message);
   return data || [];
 }
-async function deleteReactionRole(id) {
-  const { error } = await supabase.from('reaction_roles').delete().eq('id', id);
+async function deleteReactionRole(guildId, id) {
+  const { error } = await supabase.from('reaction_roles').delete().eq('guild_id', guildId).eq('id', id);
   if (error) console.error('[db] deleteReactionRole:', error.message);
 }
 
@@ -303,6 +321,29 @@ async function getXp(g, u) {
     .eq('guild_id', g).eq('user_id', u).maybeSingle();
   if (error) console.error('[db] getXp:', error.message);
   return data || { guild_id: g, user_id: u, xp: 0, level: 0 };
+}
+/**
+ * Атомарно получить ежедневную награду. Реализация находится в schema.sql:
+ * Postgres блокирует строку XP, проверяет cooldown и в одной транзакции
+ * обновляет XP, уровень, историю и время следующего получения.
+ */
+async function claimDailyReward(g, u, reward, cooldownMs, levelBaseXp, levelExponent, nowMs = Date.now()) {
+  const { data, error } = await supabase.rpc('claim_daily_reward', {
+    p_guild_id: g,
+    p_user_id: u,
+    p_reward: Math.trunc(reward),
+    p_cooldown_ms: Math.trunc(cooldownMs),
+    p_level_base_xp: Number(levelBaseXp),
+    p_level_exponent: Number(levelExponent),
+    p_now_ms: Math.trunc(nowMs)
+  });
+  if (error) {
+    console.error('[db] claimDailyReward:', error.message);
+    throw error;
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('claim_daily_reward вернула пустой результат');
+  return row;
 }
 /** Меняет XP на delta (может быть отрицательным). Возвращает новую строку. reason/actor — для истории. */
 async function addXpDelta(g, u, delta, reason, actor) {
@@ -329,13 +370,13 @@ async function _writeXp(g, u, next, delta, reason, actor) {
   }
   return data || { guild_id: g, user_id: u, xp: next, level };
 }
-/** Формула уровня по XP: level = floor((xp/base)^(1/exponent)). base/exponent берутся из настроек при выдаче наград. */
+/** Формула уровня по XP с жёстким потолком MAX_LEVEL. XP после потолка не теряется. */
 let _xpFormula = { base: 100, exponent: 2 };
 function setXpFormula(base, exponent) { _xpFormula = { base: Number(base) || 100, exponent: Number(exponent) || 2 }; }
 function xpToLevel(xp) {
   const { base, exponent } = _xpFormula;
   if (xp < base) return 0;
-  return Math.floor(Math.pow(xp / base, 1 / exponent));
+  return Math.min(MAX_LEVEL, Math.floor(Math.pow(xp / base, 1 / exponent)));
 }
 function levelToXp(level) {
   const { base, exponent } = _xpFormula;
@@ -345,7 +386,7 @@ async function topXp(g, limit = 10) {
   const { data, error } = await supabase.from('xp').select('*')
     .eq('guild_id', g).order('xp', { ascending: false }).limit(limit);
   if (error) console.error('[db] topXp:', error.message);
-  return data || [];
+  return (data || []).map((row) => ({ ...row, level: Math.min(MAX_LEVEL, Number(row.level || 0)) }));
 }
 /** Позиция пользователя в топе по XP (1 = первый). */
 async function getXpRank(g, u) {
@@ -353,7 +394,56 @@ async function getXpRank(g, u) {
   const { count, error } = await supabase.from('xp')
     .select('*', { count: 'exact', head: true }).eq('guild_id', g).gt('xp', Number(me.xp || 0));
   if (error) console.error('[db] getXpRank:', error.message);
-  return { rank: (count || 0) + 1, xp: Number(me.xp || 0), level: me.level || 0 };
+  return {
+    rank: (count || 0) + 1,
+    xp: Number(me.xp || 0),
+    level: Math.min(MAX_LEVEL, Number(me.level || 0)),
+    daily_claimed_at: me.daily_claimed_at || null
+  };
+}
+
+/**
+ * Сводка для системы достижений. Читаем только существующие таблицы XP и
+ * розыгрышей — отдельная таблица достижений не нужна, поэтому прогресс не
+ * теряется при перезапуске и схема базы остаётся совместимой.
+ */
+async function getAchievementStats(g, u) {
+  const countReason = async (reason) => {
+    const { count, error } = await supabase.from('xp_history')
+      .select('id', { count: 'exact', head: true })
+      .eq('guild_id', g).eq('user_id', u).eq('reason', reason);
+    if (error) console.error('[db] getAchievementStats:', error.message);
+    return Number(count || 0);
+  };
+
+  const dailyRows = supabase.from('xp_history')
+    .select('created_at').eq('guild_id', g).eq('user_id', u).eq('reason', 'daily')
+    .order('created_at', { ascending: false }).limit(90);
+  const giveawayRows = supabase.from('giveaways')
+    .select('winner_ids').eq('guild_id', g).eq('ended', true).eq('cancelled', false).limit(1000);
+
+  const [dailyCount, messageCount, voiceCount, dailyResult, giveawayResult] = await Promise.all([
+    countReason('daily'),
+    countReason('message'),
+    countReason('voice'),
+    dailyRows,
+    giveawayRows
+  ]);
+
+  if (dailyResult.error) console.error('[db] getAchievementStats daily:', dailyResult.error.message);
+  if (giveawayResult.error) console.error('[db] getAchievementStats giveaways:', giveawayResult.error.message);
+  const giveawayWins = (giveawayResult.data || []).reduce((total, row) => {
+    const winners = Array.isArray(row.winner_ids) ? row.winner_ids : [];
+    return total + winners.filter((id) => String(id) === String(u)).length;
+  }, 0);
+
+  return {
+    dailyCount,
+    messageCount,
+    voiceMinutes: voiceCount,
+    dailyTimestamps: (dailyResult.data || []).map((row) => Number(row.created_at)).filter(Number.isFinite),
+    giveawayWins
+  };
 }
 
 // ---- Whitelist ----
@@ -619,7 +709,7 @@ module.exports = {
   openTicket, closeTicket, findOpenTicket,
   addReactionRole, findReactionRole, listReactionRoles, listReactionRolesForMessage, deleteReactionRole,
   // XP
-  getXp, addXpDelta, setXpValue, topXp, getXpRank, setXpFormula, xpToLevel, levelToXp,
+  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, getAchievementStats, setXpFormula, xpToLevel, levelToXp, MAX_LEVEL,
   // Whitelist
   whitelistAdd, whitelistRemove, whitelistHas, whitelistList,
   // Мод-история
@@ -629,3 +719,4 @@ module.exports = {
   // Backups
   saveBackup, listBackups, getBackup, getLatestBackup, deleteBackup
 };
+

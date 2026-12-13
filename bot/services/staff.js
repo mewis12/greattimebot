@@ -43,7 +43,8 @@ function passes(member, settings, requiredPerm, adminOnly, cmdName) {
   const hasRuleRole = rules.length > 0;
   if (hasRuleRole && cmdName && rules.some((r) => r.command === cmdName)) return true;
 
-  // (b) Обычная стафф-роль = полный доступ к стафф-командам.
+  // (b) Обычная стафф-роль = доступ к делегируемым стафф-командам.
+  // strictPermission-команды дополнительно проверяются диспетчером.
   const roleIds = staff.roleIds || [];
   const hasStaffRole = roleIds.length > 0 && member.roles.cache.some((r) => roleIds.includes(r.id));
   if (hasStaffRole) return true;
@@ -93,6 +94,7 @@ function cooldownFor(member, settings, cmdName) {
 
 // key `${guild}:${user}:${cmd}` -> timestamp последнего использования.
 const cooldowns = new Map();
+const publicCooldowns = new Map();
 
 /** Сколько секунд осталось ждать (0 = можно). Владелец — без кулдауна. */
 function cooldownRemaining(member, settings, cmdName) {
@@ -108,6 +110,29 @@ function cooldownRemaining(member, settings, cmdName) {
 /** Зафиксировать использование команды (для кулдауна). */
 function markCooldown(member, cmdName) {
   cooldowns.set(`${member.guild.id}:${member.id}:${cmdName}`, Date.now());
+  if (cooldowns.size > 50_000) {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const [key, at] of cooldowns) if (at < cutoff) cooldowns.delete(key);
+  }
 }
 
-module.exports = { passes, isWhitelisted, channelAllowed, cooldownFor, cooldownRemaining, markCooldown };
+function publicCooldownRemaining(member, cmdName, seconds) {
+  if (!member || !seconds) return 0;
+  const key = `${member.guild.id}:${member.id}:${cmdName}`;
+  const last = publicCooldowns.get(key) || 0;
+  const remain = Math.ceil((last + seconds * 1000 - Date.now()) / 1000);
+  return remain > 0 ? remain : 0;
+}
+
+function markPublicCooldown(member, cmdName) {
+  publicCooldowns.set(`${member.guild.id}:${member.id}:${cmdName}`, Date.now());
+  if (publicCooldowns.size > 50_000) {
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    for (const [key, at] of publicCooldowns) if (at < cutoff) publicCooldowns.delete(key);
+  }
+}
+
+module.exports = {
+  passes, isWhitelisted, channelAllowed, cooldownFor, cooldownRemaining, markCooldown,
+  publicCooldownRemaining, markPublicCooldown
+};

@@ -1,6 +1,7 @@
 'use strict';
 const { PermissionFlagsBits } = require('discord.js');
 const db = require('../../shared/db');
+const panelLocks = new Map();
 
 function emojiKey(reaction) { return reaction.emoji.id || reaction.emoji.name; }
 
@@ -49,16 +50,29 @@ module.exports = [
       const member = await guild.members.fetch(user.id).catch(() => null);
       if (!member) return;
 
-      // Лимит ролей на пост: не даём взять больше max_roles ролей с этой панели.
-      if (rr.max_roles && rr.max_roles > 0 && !member.roles.cache.has(rr.role_id)) {
-        const all = await db.listReactionRolesForMessage(reaction.message.id);
-        const held = all.filter((x) => member.roles.cache.has(x.role_id)).length;
-        if (held >= rr.max_roles) {
-          await reaction.users.remove(user.id).catch(() => {}); // снимаем реакцию — лимит достигнут
-          return;
+      const lockKey = `${guild.id}:${reaction.message.id}:${user.id}`;
+      const previous = panelLocks.get(lockKey) || Promise.resolve();
+      let release;
+      const current = new Promise((resolve) => { release = resolve; });
+      const queued = previous.then(() => current);
+      panelLocks.set(lockKey, queued);
+      await previous;
+      try {
+
+        // Лимит ролей на пост: не даём взять больше max_roles ролей с этой панели.
+        if (rr.max_roles && rr.max_roles > 0 && !member.roles.cache.has(rr.role_id)) {
+          const all = await db.listReactionRolesForMessage(reaction.message.id);
+          const held = all.filter((x) => member.roles.cache.has(x.role_id)).length;
+          if (held >= rr.max_roles) {
+            await reaction.users.remove(user.id).catch(() => {}); // снимаем реакцию — лимит достигнут
+            return;
+          }
         }
+        await member.roles.add(rr.role_id, 'Reaction role').catch((e) => console.error('[reactionroles] add:', e.message));
+      } finally {
+        release();
+        if (panelLocks.get(lockKey) === queued) panelLocks.delete(lockKey);
       }
-      member.roles.add(rr.role_id, 'Reaction role').catch((e) => console.error('[reactionroles] add:', e.message));
     }
   },
   {

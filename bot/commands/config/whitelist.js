@@ -12,6 +12,7 @@ module.exports = {
     .addSubcommand((s) => s.setName('remove').setDescription('Убрать из whitelist')
       .addUserOption((o) => o.setName('user').setDescription('Кого').setRequired(true)))
     .addSubcommand((s) => s.setName('list').setDescription('Показать whitelist')),
+  strictPermission: true,
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();

@@ -9,6 +9,7 @@
 require('dotenv').config();
 const API = 'https://discord.com/api/v10';
 const TOKEN = process.env.DISCORD_TOKEN;
+let botUserIdPromise = null;
 
 async function botFetch(endpoint, options = {}) {
   return fetch(`${API}${endpoint}`, {
@@ -53,6 +54,33 @@ async function getRoles(guildId) {
   return r.json();
 }
 
+/** Получить канал и проверить, что он действительно принадлежит выбранному серверу. */
+async function getChannel(channelId) {
+  if (!/^\d{17,20}$/.test(String(channelId || ''))) return null;
+  const r = await botFetch(`/channels/${channelId}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+
+async function assertChannelInGuild(guildId, channelId) {
+  const channel = await getChannel(channelId);
+  return !!(channel && String(channel.guild_id) === String(guildId));
+}
+
+async function getBotUserId() {
+  if (!botUserIdPromise) {
+    botUserIdPromise = botFetch('/users/@me').then(async (r) => {
+      if (!r.ok) throw new Error(`get bot user ${r.status}`);
+      const user = await r.json();
+      return user.id;
+    }).catch((error) => {
+      botUserIdPromise = null;
+      throw error;
+    });
+  }
+  return botUserIdPromise;
+}
+
 /**
  * Строит snapshot сервера в том же формате, что и бот (bot/services/backup.js),
  * чтобы !restore / кнопка восстановления в Discord его понимали.
@@ -84,7 +112,10 @@ async function getOrCreateWebhook(channelId) {
   const r = await botFetch(`/channels/${channelId}/webhooks`);
   if (r.ok) {
     const hooks = await r.json();
-    const mine = Array.isArray(hooks) && hooks.find((h) => h.token);
+    const botId = await getBotUserId();
+    // Никогда не используем чужой webhook только потому, что у него есть token.
+    const mine = Array.isArray(hooks) && hooks.find((h) => h.token &&
+      ((h.user && h.user.id === botId) || h.application_id === botId));
     if (mine) return mine;
   }
   const c = await botFetch(`/channels/${channelId}/webhooks`, { method: 'POST', body: JSON.stringify({ name: 'GreatTime' }) });
@@ -93,7 +124,10 @@ async function getOrCreateWebhook(channelId) {
 }
 
 /** Отправить сообщение через вебхук из панели. */
-async function sendWebhookMessage(channelId, { username, avatar_url, content, embeds }) {
+async function sendWebhookMessage(guildId, channelId, { username, avatar_url, content, embeds }) {
+  if (!(await assertChannelInGuild(guildId, channelId))) {
+    throw new Error('Канал не принадлежит выбранному серверу.');
+  }
   const hook = await getOrCreateWebhook(channelId);
   const r = await fetch(`${API}/webhooks/${hook.id}/${hook.token}`, {
     method: 'POST',
@@ -120,8 +154,35 @@ async function createVoiceChannel(guildId, name) {
   return r.json();
 }
 
-async function deleteChannel(channelId) {
-  await botFetch(`/channels/${channelId}`, { method: 'DELETE' }).catch(() => {});
+/** Проверить роли перед сохранением reaction-role/автороли. */
+async function assertRolesManageable(guildId, roleIds) {
+  const wanted = [...new Set((roleIds || []).map((id) => String(id)).filter((id) => /^\d{17,20}$/.test(id)))];
+  if (!wanted.length || wanted.length !== (roleIds || []).length) return false;
+  const [roles, memberRes] = await Promise.all([
+    getRoles(guildId),
+    botFetch(`/guilds/${guildId}/members/@me`)
+  ]);
+  if (!memberRes.ok) return false;
+  const member = await memberRes.json();
+  const roleMap = new Map((roles || []).map((role) => [String(role.id), role]));
+  const botRoleIds = new Set(member.roles || []);
+  const botHighest = Math.max(0, ...(roles || []).filter((role) => botRoleIds.has(String(role.id))).map((role) => Number(role.position) || 0));
+  return wanted.every((id) => {
+    const role = roleMap.get(id);
+    return !!role && !role.managed && String(role.id) !== String(guildId) && Number(role.position) < botHighest;
+  });
 }
 
-module.exports = { botFetch, postMessage, addReaction, parseEmoji, getChannels, getRoles, buildSnapshot, sendWebhookMessage, getGuildCounts, createVoiceChannel, deleteChannel };
+async function deleteChannel(guildId, channelId) {
+  if (!(await assertChannelInGuild(guildId, channelId))) {
+    throw new Error('Канал не принадлежит выбранному серверу.');
+  }
+  const r = await botFetch(`/channels/${channelId}`, { method: 'DELETE' });
+  if (!r.ok && r.status !== 404) throw new Error(`delete channel ${r.status}`);
+}
+
+module.exports = {
+  botFetch, postMessage, addReaction, parseEmoji, getChannels, getRoles, getChannel,
+  assertChannelInGuild, buildSnapshot, sendWebhookMessage, getGuildCounts,
+  createVoiceChannel, assertRolesManageable, deleteChannel
+};

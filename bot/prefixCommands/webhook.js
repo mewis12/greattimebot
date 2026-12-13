@@ -9,6 +9,7 @@ module.exports = {
   aliases: ['wh'],
   description: 'Отправить сообщение через вебхук: !webhook <#канал> <текст>',
   permission: PermissionFlagsBits.ManageWebhooks,
+  strictPermission: true,
   async run(ctx) {
     const channelId = parseChannelId(ctx.args[0]);
     const text = ctx.args.slice(1).join(' ');

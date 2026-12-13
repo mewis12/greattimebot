@@ -5,6 +5,7 @@ const db = require('../../shared/db');
 const { sendModLog } = require('../../shared/modlog');
 const { parseUserId, parseRoleId } = require('../../shared/resolve');
 const { parseDuration, humanizeDuration } = require('../../shared/duration');
+const permissions = require('../services/permissions');
 
 module.exports = [
   {
@@ -42,6 +43,7 @@ module.exports = [
     name: 'role',
     description: 'Выдать/снять роль: !role <user> <role>',
     permission: PermissionFlagsBits.ManageRoles,
+    strictPermission: true,
     async run(ctx) {
       const uid = parseUserId(ctx.args[0]);
       const rid = parseRoleId(ctx.args[1]);
@@ -49,12 +51,15 @@ module.exports = [
       const member = await ctx.guild.members.fetch(uid).catch(() => null);
       const role = ctx.guild.roles.cache.get(rid);
       if (!member || !role) return ctx.error('Участник или роль не найдены.');
-      if (role.position >= ctx.guild.members.me.roles.highest.position) return ctx.error('Эта роль выше моей — не могу её выдавать.');
+      if (!permissions.canManageRole(ctx.member, role, ctx.guild.members.me)) return ctx.error('Эту роль нельзя изменять: проверь своё право Manage Roles и иерархию ролей.');
+      if (!permissions.canManageMember(ctx.member, member)) return ctx.error('Нельзя изменять участника с равной или более высокой ролью.');
       if (member.roles.cache.has(rid)) {
-        await member.roles.remove(rid).catch(() => {});
+        const ok = await member.roles.remove(rid).then(() => true).catch(() => false);
+        if (!ok) return ctx.error('Не удалось снять роль. Проверь права бота и иерархию.');
         return ctx.reply(`➖ Снял роль ${role.name} у ${member.user.tag}.`);
       }
-      await member.roles.add(rid).catch(() => {});
+      const ok = await member.roles.add(rid).then(() => true).catch(() => false);
+      if (!ok) return ctx.error('Не удалось выдать роль. Проверь права бота и иерархию.');
       return ctx.reply(`➕ Выдал роль ${role.name} для ${member.user.tag}.`);
     }
   },

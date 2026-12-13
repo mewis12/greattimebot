@@ -1,6 +1,6 @@
 'use strict';
 
-const { EmbedBuilder } = require('discord.js');
+const { stylePayload, textEmbed } = require('../services/messages');
 
 /**
  * Единый контекст для префикс-команды. Сервисный слой (bot/services/*)
@@ -19,14 +19,18 @@ function makePrefixContext(message, args, settings) {
     settings,
     /** Ответить: строка или объект ({ embeds, content, ... }). */
     reply(payload) {
-      const opts = typeof payload === 'string' ? { content: payload } : payload;
+      const opts = stylePayload(payload);
       return message.channel.send({ ...opts, allowedMentions: opts.allowedMentions ?? { repliedUser: false } })
         .catch(() => {});
     },
     error(text) {
-      return this.reply({ embeds: [new EmbedBuilder().setColor(0xed4245).setDescription(`⚠️ ${text}`)] });
+      return message.channel.send({
+        embeds: [textEmbed(text, 'error')],
+        allowedMentions: { repliedUser: false }
+      }).catch(() => {});
     }
   };
 }
 
 module.exports = { makePrefixContext };
+

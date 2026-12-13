@@ -2,6 +2,7 @@
 
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const db = require('../../../shared/db');
+const permissions = require('../../services/permissions');
 
 const NUM = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
 
@@ -43,19 +44,25 @@ module.exports = [
       .addUserOption((o) => o.setName('user').setDescription('Кому').setRequired(true))
       .addRoleOption((o) => o.setName('role').setDescription('Какая роль').setRequired(true))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
+    strictPermission: true,
     async execute(interaction) {
       const user = interaction.options.getUser('user');
       const role = interaction.options.getRole('role');
       const member = await interaction.guild.members.fetch(user.id).catch(() => null);
       if (!member) return interaction.reply({ content: 'Участник не найден.', ephemeral: true });
-      if (role.position >= interaction.guild.members.me.roles.highest.position) {
-        return interaction.reply({ content: 'Эта роль выше моей — не могу её выдавать.', ephemeral: true });
+      if (!permissions.canManageRole(interaction.member, role, interaction.guild.members.me)) {
+        return interaction.reply({ content: 'Эту роль нельзя изменять: проверь своё право Manage Roles и иерархию ролей.', ephemeral: true });
+      }
+      if (!permissions.canManageMember(interaction.member, member)) {
+        return interaction.reply({ content: 'Нельзя изменять участника с равной или более высокой ролью.', ephemeral: true });
       }
       if (member.roles.cache.has(role.id)) {
-        await member.roles.remove(role.id).catch(() => {});
+        const ok = await member.roles.remove(role.id).then(() => true).catch(() => false);
+        if (!ok) return interaction.reply({ content: 'Не удалось снять роль. Проверь права бота и иерархию.', ephemeral: true });
         return interaction.reply(`➖ Снял роль ${role.name} у ${user.tag}.`);
       }
-      await member.roles.add(role.id).catch(() => {});
+      const ok = await member.roles.add(role.id).then(() => true).catch(() => false);
+      if (!ok) return interaction.reply({ content: 'Не удалось выдать роль. Проверь права бота и иерархию.', ephemeral: true });
       return interaction.reply(`➕ Выдал роль ${role.name} для ${user.tag}.`);
     }
   },
@@ -89,6 +96,7 @@ module.exports = [
     data: new SlashCommandBuilder().setName('poll').setDescription('Создать опрос')
       .addStringOption((o) => o.setName('question').setDescription('Вопрос').setRequired(true))
       .addStringOption((o) => o.setName('options').setDescription('Варианты через | (пусто = 👍/👎)')),
+    cooldownSec: 10,
     async execute(interaction) {
       const question = interaction.options.getString('question');
       const options = (interaction.options.getString('options') || '').split('|').map((s) => s.trim()).filter(Boolean).slice(0, 10);

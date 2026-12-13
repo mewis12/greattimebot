@@ -1,37 +1,91 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= typeof title !== 'undefined' ? title : 'GreatTime Bot — панель' %></title>
-  <link rel="icon" type="image/png" href="/logo.png" />
-  <link rel="apple-touch-icon" href="/logo.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
-</head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">
-      <img class="brand-logo" src="/logo.png" alt="GT" onerror="var p=this.parentNode; if(p) p.classList.add('no-logo'); this.remove();" />
-      GreatTime
-    </a>
-    <nav>
-      <a href="/commands">Команды</a>
-      <a href="/bot">О боте</a>
-      <% if (inviteUrl) { %>
-        <a class="btn ghost" href="<%= inviteUrl %>" target="_blank" rel="noopener">Добавить бота</a>
-      <% } %>
-      <% if (user) { %>
-        <a href="/dashboard">Мои серверы</a>
-        <span class="me">
-          <%= user.global_name || user.username %>
-        </span>
-        <a class="btn ghost" href="/logout">Выйти</a>
-      <% } else { %>
-        <a class="btn" href="/login">Войти через Discord</a>
+<%- include('top') %>
+<%
+  const base = current ? '/dashboard/' + current.id : '/dashboard';
+  const suffix = current ? '?server=' + current.id : '';
+  const menu = current ? [
+    ['Панель', [
+      ['Обзор','LayoutDashboard',base+'/overview'],
+      ['Управление','Blocks',base+'#modules'],
+      ['Anti-Crash','ShieldCheck',base+'#anticrash']
+    ]],
+    ['Модули', [
+      ['Модерация','Gavel',base+'#moderation'], ['Роли','UsersRound',base+'#staff'],
+      ['Уровни','Trophy',base+'#xp'], ['Розыгрыши','Gift',base+'#giveaways'],
+      ['Тикеты','Ticket',base+'#tickets']
+    ]],
+    ['Система', [
+      ['Журнал','ScrollText',base+'/overview#events'], ['Команды','Terminal','/commands'+suffix],
+      ['Настройки','Settings2',base+'#general'], ['О боте','Bot','/bot'+suffix]
+    ]]
+  ] : [['Панель', [
+    ['Мои серверы','Blocks','/dashboard?choose=1'],['Команды','Terminal','/commands'],['О боте','Bot','/bot']
+  ]]];
+%>
+<div class="shell">
+  <aside id="navigation">
+    <div class="navbrand">
+      <a href="<%= current ? base+'/overview' : '/dashboard' %>"><%- include('brand') %></a>
+      <button class="ib shut" aria-label="Закрыть меню" data-close-menu><%- icon('X') %></button>
+    </div>
+    <%- include('server') %>
+    <nav aria-label="Разделы панели">
+      <% for(const [section, items] of menu) { %>
+        <h6><%= section %></h6>
+        <% for(const [label, glyph, url] of items) { %>
+          <a href="<%= url %>"><%- icon(glyph) %><span><%= label %></span>
+            <% if (label === 'Anti-Crash' && typeof settings !== 'undefined' && settings.anticrash?.enabled) { %>
+              <i class="led" title="Защита включена"></i>
+            <% } %>
+          </a>
+        <% } %>
       <% } %>
     </nav>
-  </header>
-  <main class="container">
+    <div class="navbase">
+      <button class="owner" data-open="profile">
+        <% if(user.avatar) { %><img class="face" alt="" src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png?size=64">
+        <% } else { %><span class="face"></span><% } %>
+        <span><b><%= user.global_name || user.username %></b><small>Владелец</small></span>
+        <%- icon('Ellipsis') %>
+      </button>
+    </div>
+  </aside>
+  <button class="shade" data-close-menu aria-label="Закрыть меню"></button>
+  <div class="content">
+    <header>
+      <button class="ib hamb" aria-label="Открыть меню" aria-controls="navigation" aria-expanded="false" data-menu><%- icon('Menu') %></button>
+      <a class="toplogo" href="/dashboard"><%- include('brand') %></a>
+      <%- include('server') %>
+      <div class="crumb">
+        <% if(current){ %><a href="/dashboard?choose=1"><%= current.name %></a><%- icon('ChevronRight',15) %><% } %>
+        <span data-page><%= title %></span>
+      </div>
+      <div class="fill"></div>
+      <button class="search" data-open="jump" aria-label="Поиск по панели"><%- icon('Search',17) %><span>Поиск</span><kbd>Ctrl K</kbd></button>
+      <% if(current){ %><a class="ib" href="<%= base %>/overview#events" aria-label="Последние события"><%- icon('Bell',19) %></a><% } %>
+    </header>
+    <dialog id="profile">
+      <div class="dialogtop"><h2>Профиль владельца</h2><button class="ib" data-close aria-label="Закрыть"><%- icon('X') %></button></div>
+      <div class="inside">
+        <p><%= user.global_name || user.username %> · Discord</p>
+        <a class="tool" href="/dashboard?choose=1"><%- icon('Blocks') %>Сменить сервер</a>
+        <a class="tool" href="/bot<%= suffix %>"><%- icon('Bot') %>О боте</a>
+        <form method="POST" action="/logout">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="tool"><%- icon('LogOut') %>Выйти из панели</button>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="jump">
+      <div class="dialogtop"><h2>Поиск по панели</h2><button class="ib" data-close aria-label="Закрыть"><%- icon('X') %></button></div>
+      <div class="inside">
+        <input type="search" id="q" autofocus placeholder="Найти раздел" aria-label="Найти раздел">
+        <% if(current){ for(const m of modules){ %>
+          <a class="tool" href="<%= base %>#<%= m.key %>"><%- icon(m.icon) %><%= m.title %></a>
+        <% }} %>
+        <a class="tool" href="/dashboard?choose=1">Мои серверы</a>
+        <a class="tool" href="/commands<%= suffix %>">Команды</a>
+        <a class="tool" href="/bot<%= suffix %>">О боте</a>
+        <p hidden>Ничего не найдено</p>
+      </div>
+    </dialog>
+    <main>

@@ -7,6 +7,13 @@
 
 const express = require('express');
 const router = express.Router({ mergeParams: true });
+// Express 4 не передаёт rejected Promise в error middleware автоматически.
+// Оборачиваем все маршруты, чтобы ошибки API не превращались в unhandled rejection.
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+  const original = router[method].bind(router);
+  router[method] = (path, ...handlers) => original(path, ...handlers.map((handler) => handler.length >= 4 ? handler : asyncRoute(handler)));
+}
 const db = require('../../shared/db');
 const discord = require('../discord');
 const { parseDuration } = require('../../shared/duration');
@@ -14,27 +21,49 @@ const { parseDuration } = require('../../shared/duration');
 const bool = (v) => v === 'on' || v === 'true' || v === true;
 const lines = (v) => (v || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const boundedInt = (v, min, max, fallback) => {
+  const n = Number.parseInt(v, 10);
+  return Number.isSafeInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const DAILY_DEFAULTS = Object.freeze({ enabled: true, minXp: 500, maxXp: 1500, cooldownHours: 24 });
+
+const { loadOverview, loadMembers } = require('../overview');
+
+router.get('/overview', async (req, res, next) => {
+  try {
+    const overview = await loadOverview(req.guild.id, req.botPresent);
+    res.render('overview', { ...overview, botPresent: req.botPresent, settings: req.settings });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // ---- Страница модулей ----
-router.get('/', async (req, res) => {
-  const [reactionRoles, whitelist, customCommands, backups, giveaways] = await Promise.all([
-    db.listReactionRoles(req.guild.id),
-    db.whitelistList(req.guild.id),
-    db.listCustomCommands(req.guild.id),
-    db.listBackups(req.guild.id, 20),
-    db.listGuildGiveaways(req.guild.id, true)
-  ]);
-  res.render('guild', {
-    guild: req.guild,
-    settings: req.settings,
-    saved: req.query.saved,
-    botPresent: req.botPresent,
-    reactionRoles,
-    whitelist,
-    customCommands,
-    backups,
-    giveaways
-  });
+router.get('/', async (req, res, next) => {
+  try {
+    const [reactionRoles, whitelist, customCommands, backups, giveaways, members] = await Promise.all([
+      db.listReactionRoles(req.guild.id),
+      db.whitelistList(req.guild.id),
+      db.listCustomCommands(req.guild.id),
+      db.listBackups(req.guild.id, 20),
+      db.listGuildGiveaways(req.guild.id, true),
+      loadMembers(req.guild.id, req.botPresent)
+    ]);
+    res.render('guild', {
+      guild: req.guild,
+      settings: req.settings,
+      saved: req.query.saved,
+      botPresent: req.botPresent,
+      reactionRoles,
+      whitelist,
+      customCommands,
+      backups,
+      giveaways,
+      members
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ---- Общее (префикс) ----
@@ -179,6 +208,10 @@ router.post('/logging', async (req, res) => {
 // ---- XP / уровни ----
 router.post('/xp', async (req, res) => {
   const b = req.body;
+  if (b.daily_reset === '1') {
+    await db.updateSettings(req.guild.id, { xp: { daily: { ...DAILY_DEFAULTS } } });
+    return res.redirect(`/dashboard/${req.guild.id}?saved=xp#xp`);
+  }
   // Роли-награды: параллельные массивы lvl_level[], lvl_role[] (выдать), lvl_remove[] (снять).
   const levels = arr(b.lvl_level);
   const roleIds = arr(b.lvl_role);
@@ -190,6 +223,15 @@ router.post('/xp', async (req, res) => {
     const rem = (removeIds[i] || '').trim();
     if (!Number.isNaN(lv) && (rid || rem)) levelRoles.push({ level: lv, roleId: rid || null, removeRoleId: rem || null });
   }
+  let daily;
+  const minXp = Number(b.dailyMinXp);
+  const maxXp = Number(b.dailyMaxXp);
+  const cooldownHours = Number(b.dailyCooldownHours);
+  const valid = Number.isSafeInteger(minXp) && minXp > 0 && minXp <= 1000000000 &&
+    Number.isSafeInteger(maxXp) && maxXp >= minXp && maxXp <= 1000000000 &&
+    Number.isFinite(cooldownHours) && cooldownHours > 0 && cooldownHours <= 720;
+  if (!valid) return res.redirect(`/dashboard/${req.guild.id}?saved=xp_error#xp`);
+  daily = { enabled: bool(b.daily_enabled), minXp, maxXp, cooldownHours };
   await db.updateSettings(req.guild.id, {
     xp: {
       enabled: bool(b.xp_enabled),
@@ -201,7 +243,8 @@ router.post('/xp', async (req, res) => {
       levelUpMessage: b.levelUpMessage || '',
       levelBaseXp: parseInt(b.levelBaseXp, 10) || 100,
       levelExponent: parseFloat(b.levelExponent) || 2,
-      levelRoles
+      levelRoles,
+      daily
     }
   });
   res.redirect(`/dashboard/${req.guild.id}?saved=xp#xp`);
@@ -210,16 +253,17 @@ router.post('/xp', async (req, res) => {
 // ---- Anti-Crash ----
 router.post('/anticrash', async (req, res) => {
   const b = req.body;
-  const protectKeys = ['channelDelete', 'channelUpdate', 'roleDelete', 'roleUpdate', 'guildUpdate',
+  const protectKeys = ['channelCreate', 'channelDelete', 'channelUpdate', 'roleCreate', 'roleDelete', 'roleUpdate', 'guildUpdate',
     'webhookDelete', 'webhookUpdate', 'memberKick', 'memberBanAdd', 'memberPrune', 'memberRoleUpdate', 'botAdd'];
   const protect = {};
   for (const k of protectKeys) protect[k] = bool(b['p_' + k]);
-  const limitKeys = ['channelDelete', 'roleDelete', 'memberKick'];
+  const limitKeys = ['channelCreate', 'channelDelete', 'roleCreate', 'roleDelete', 'memberKick', 'memberBanAdd',
+    'memberPrune', 'webhookDelete', 'webhookUpdate', 'memberRoleUpdate', 'botAdd'];
   const limits = {};
   for (const k of limitKeys) {
     limits[k] = {
-      count: parseInt(b['lim_' + k + '_count'], 10) || 3,
-      windowSec: parseInt(b['lim_' + k + '_window'], 10) || 30
+      count: boundedInt(b['lim_' + k + '_count'], 1, 100, 3),
+      windowSec: boundedInt(b['lim_' + k + '_window'], 5, 3600, 30)
     };
   }
   const punishment = ['timeout', 'kick', 'ban'].includes(b.punishment) ? b.punishment : 'timeout';
@@ -233,8 +277,8 @@ router.post('/anticrash', async (req, res) => {
       alertWhitelist: bool(b.alertWhitelist),
       exemptStaffRoles: bool(b.exemptStaffRoles),
       punishment,
-      punishTimeoutHours: parseInt(b.punishTimeoutHours, 10) || 3,
-      whitelistRoleIds: lines(b.whitelistRoleIds),
+      punishTimeoutHours: boundedInt(b.punishTimeoutHours, 0, 672, 3),
+      whitelistRoleIds: lines(b.whitelistRoleIds).filter((id) => /^\d{17,20}$/.test(id)).slice(0, 100),
       protect,
       limits
     }
@@ -383,9 +427,14 @@ router.post('/counters/create', async (req, res) => {
 router.post('/counters/delete', async (req, res) => {
   const id = (req.body.id || '').replace(/\D/g, '');
   const settings = await db.getSettings(req.guild.id);
-  const channels = ((settings.counters && settings.counters.channels) || []).filter((c) => c.id !== id);
+  const configured = (settings.counters && settings.counters.channels) || [];
+  // Никогда не удаляем произвольный канал по одному лишь ID из формы.
+  if (!id || !configured.some((c) => c.id === id) || !(await discord.assertChannelInGuild(req.guild.id, id))) {
+    return res.redirect(`/dashboard/${req.guild.id}?saved=counter_error#counters`);
+  }
+  const channels = configured.filter((c) => c.id !== id);
   await db.updateSettings(req.guild.id, { counters: { channels } });
-  if (id) await discord.deleteChannel(id);
+  await discord.deleteChannel(req.guild.id, id);
   res.redirect(`/dashboard/${req.guild.id}?saved=counter_deleted#counters`);
 });
 
@@ -396,10 +445,17 @@ router.post('/webhook-send', async (req, res) => {
   const content = (b.content || '').trim();
   if (!channelId || !content) return res.redirect(`/dashboard/${req.guild.id}?saved=wh_error#webhook`);
   try {
-    const payload = { username: (b.name || '').trim() || undefined, avatar_url: (b.avatar || '').trim() || undefined };
+    if (!(await discord.assertChannelInGuild(req.guild.id, channelId))) throw new Error('Канал не принадлежит выбранному серверу.');
+    let avatar;
+    if (b.avatar) {
+      const parsed = new URL(String(b.avatar).trim());
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) throw new Error('URL аватара должен быть HTTPS.');
+      avatar = parsed.toString().slice(0, 2048);
+    }
+    const payload = { username: (b.name || '').trim().slice(0, 80) || undefined, avatar_url: avatar };
     if (b.asEmbed === 'on') payload.embeds = [{ description: content.slice(0, 4000), color: 0xe21d18, title: (b.title || '').trim() || undefined }];
     else payload.content = content.slice(0, 2000);
-    await discord.sendWebhookMessage(channelId, payload);
+    await discord.sendWebhookMessage(req.guild.id, channelId, payload);
     res.redirect(`/dashboard/${req.guild.id}?saved=webhook#webhook`);
   } catch (err) {
     console.error('[dashboard] webhook-send:', err.message);
@@ -410,8 +466,8 @@ router.post('/webhook-send', async (req, res) => {
 // ---- Reaction roles: создать панель (бот постит сообщение и вешает реакции) ----
 router.post('/reactionroles', async (req, res) => {
   const b = req.body;
-  const channelId = (b.channelId || '').trim();
-  const message = b.message || 'Выбери роль реакцией ниже';
+  const channelId = (b.channelId || '').replace(/\D/g, '');
+  const message = String(b.message || 'Выбери роль реакцией ниже').slice(0, 4000);
   const maxRoles = Math.max(0, parseInt(b.maxRoles, 10) || 0);
   const emojis = arr(b.emoji);
   const roles = arr(b.role);
@@ -419,7 +475,7 @@ router.post('/reactionroles', async (req, res) => {
   const pairs = [];
   for (let i = 0; i < emojis.length; i++) {
     const e = (emojis[i] || '').trim();
-    const r = (roles[i] || '').trim();
+    const r = (roles[i] || '').replace(/\D/g, '');
     if (e && r) pairs.push({ emoji: e, role: r });
   }
 
@@ -428,6 +484,9 @@ router.post('/reactionroles', async (req, res) => {
   }
 
   try {
+    if (!(await discord.assertChannelInGuild(req.guild.id, channelId))) throw new Error('Канал не принадлежит выбранному серверу.');
+    const roleIds = pairs.map((p) => p.role.replace(/\D/g, ''));
+    if (!(await discord.assertRolesManageable(req.guild.id, roleIds))) throw new Error('Одна из ролей не найдена или находится выше роли бота.');
     const listText = pairs.map((p) => `${p.emoji} — <@&${p.role}>`).join('\n');
     const msg = await discord.postMessage(channelId, {
       embeds: [{ title: 'Роли по реакции', description: `${message}\n\n${listText}`, color: 0x5865f2 }]
@@ -461,7 +520,11 @@ router.post('/customcommands/delete', async (req, res) => {
 
 // ---- Reaction roles: удалить одну привязку ----
 router.post('/reactionroles/delete', async (req, res) => {
-  if (req.body.id) await db.deleteReactionRole(req.body.id);
+  if (req.body.id) {
+    const id = Number.parseInt(req.body.id, 10);
+    const ownRows = await db.listReactionRoles(req.guild.id);
+    if (Number.isSafeInteger(id) && ownRows.some((row) => Number(row.id) === id)) await db.deleteReactionRole(req.guild.id, id);
+  }
   res.redirect(`/dashboard/${req.guild.id}?saved=rr_deleted#reactionroles`);
 });
 

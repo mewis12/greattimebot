@@ -8,6 +8,7 @@
 const { PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const db = require('../../shared/db');
 const { fill } = require('../../shared/text');
+const { stylePayload } = require('../services/messages');
 
 const INVITE_RE = /(discord\.(gg|com\/invite)|discordapp\.com\/invite)\/\S+/i;
 const LINK_RE = /https?:\/\/\S+/i;
@@ -57,7 +58,7 @@ module.exports = {
 
     const notice = fill(s.automod.noticeMessage, { user: `${message.author}`, reason: violation });
     message.channel
-      .send({ content: notice })
+      .send(stylePayload(notice, { kind: 'warning', title: 'Сообщение удалено' }))
       .then((m) => setTimeout(() => m.delete().catch(() => {}), 5000))
       .catch(() => {});
 
@@ -76,3 +77,4 @@ module.exports = {
     }
   }
 };
+
