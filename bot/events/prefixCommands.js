@@ -49,7 +49,10 @@ module.exports = {
           username: message.author.username, server: message.guild.name,
           count: message.guild.memberCount
         });
-        message.channel.send({ content: text.slice(0, 2000), allowedMentions: { parse: ['users'] } }).catch(() => {});
+        message.channel.send({
+          ...stylePayload(text.slice(0, 2000), { title: `Команда ${prefix}${name}` }),
+          allowedMentions: { parse: ['users'] }
+        }).catch(() => {});
       }
       return;
     }
