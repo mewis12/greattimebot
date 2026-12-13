@@ -1,6 +1,6 @@
 'use strict';
 
-const { PermissionFlagsBits } = require('discord.js');
+const { PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const db = require('../../shared/db');
 const xpService = require('../services/xp');
 const daily = require('../services/daily');
