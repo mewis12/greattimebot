@@ -1,0 +1,60 @@
+<%- include('partials/head',{title:'Главная'}) %>
+<% const base = '/dashboard/' + current.id; %>
+<section class="hero">
+  <div>
+    <a class="status <%= botPresent ? '' : 'absent' %>" href="/bot?server=<%= current.id %>">
+      <i class="led"></i><%= botPresent ? 'Бот на сервере' : 'Бот не найден на сервере' %>
+    </a>
+    <h1><span id="greeting">Здравствуйте</span>, <%= user.global_name || user.username %></h1>
+    <p>Вот что происходит на сервере «<%= current.name %>».</p>
+    <a href="<%= base %>" class="primary">Управление сервером <%- icon('ArrowRight',17) %></a>
+  </div>
+</section>
+<div class="stats">
+  <div class="kpi panel tone0">
+    <div class="klabel"><%- icon('UsersRound',17) %> Участники</div>
+    <div class="amount"><%= number(members) %></div>
+    <small><%= members == null ? 'Нет данных' : 'По оценке Discord' %></small>
+  </div>
+  <% metrics.forEach(([label,glyph,values,partial],i)=>{ %>
+    <button class="kpi panel tone<%= i+1 %>" data-label="<%= label %>" data-series="<%= values?.join(',') || '' %>" <%= values ? '' : 'disabled' %>>
+      <span class="klabel"><%- icon(glyph,17) %> <%= label %></span>
+      <span class="amount"><%= number(values?.slice(-7).reduce((a,b)=>a+b,0)) %></span>
+      <small><%= values ? 'За 7 дней' : 'Нет данных' %></small>
+      <svg class="spark" viewBox="0 0 90 32" aria-hidden="true"></svg>
+    </button>
+  <% }) %>
+</div>
+<div class="mix">
+  <section class="panel graph" data-start="<%= start %>">
+    <div class="sect">
+      <h2>Активность<span class="wide"> сервера</span></h2>
+      <select aria-label="Период графика" id="days">
+        <% for(const n of [7,14,30]){ %><option value="<%= n %>"><%= n %> дней</option><% } %>
+      </select>
+    </div>
+    <div class="legend"><i></i><b></b><span></span></div>
+    <div class="chart" aria-label="Значения по дням"></div>
+  </section>
+  <section class="panel events">
+    <div class="sect"><h2>События</h2><a href="#events" class="link">Журнал <%- icon('ArrowUpRight',15) %></a></div>
+    <%- include('partials/events',{rows:events?.slice(0,4)}) %>
+  </section>
+</div>
+<% if(metrics.some(m=>m[3])) { %><p class="notice warn">Данные неполные. Для загруженных частично категорий учтены только последние записи за 30 дней (до 1 000).</p><% } %>
+<div class="sect shortcut"><h2>Быстрый доступ</h2><a href="<%= base %>" class="link">Все модули <%- icon('ArrowRight',15) %></a></div>
+<div class="quick">
+  <% for (const key of ['anticrash','moderation','tickets','giveaways']) { const m=modules.find(item=>item.key===key); %>
+    <a class="panel" href="<%= base %>#<%= key %>"><span class="badge tone<%= modules.indexOf(m)%4 %>"><%- icon(m.icon) %></span><%= m.title %><%- icon('ChevronRight',16) %></a>
+  <% } %>
+</div>
+<dialog id="events">
+  <div class="dialogtop"><h2>Журнал событий</h2><button class="ib" data-close aria-label="Закрыть"><%- icon('X') %></button></div>
+  <div class="inside">
+    <p>Последние 40 записей за 30 дней · UTC</p>
+    <%- include('partials/events',{rows:events}) %>
+    <a class="link" href="<%= base %>#logging">Настроить журнал <%- icon('ArrowRight',15) %></a>
+  </div>
+</dialog>
+<script defer src="/chart.js"></script>
+<%- include('partials/foot') %>

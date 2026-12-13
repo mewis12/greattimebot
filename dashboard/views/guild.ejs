@@ -1,241 +1,97 @@
-<%- include('partials/head', { title: guild.name + ' — настройки' }) %>
-
-<a class="back" href="/dashboard">← Все серверы</a>
-<div class="guild-header">
-  <h1><%= guild.name %></h1>
-  <% if (typeof botPresent !== 'undefined') { %>
-    <span class="badge <%= botPresent ? 'ok' : 'warn' %>"><%= botPresent ? '✓ бот на сервере' : 'бота нет на сервере' %></span>
-  <% } %>
-</div>
-
-<% if (typeof botPresent !== 'undefined' && !botPresent) { %>
+<%- include('partials/head', { title: 'Управление сервером' }) %>
+<% if (!botPresent) { %>
   <div class="notice warn">
-    ⚠️ Бота <b>GreatTime</b> нет на этом сервере — настройки сохранятся, но применять их некому.
+    Не удалось подтвердить, что бот на сервере. Настройки сохранятся, но без бота они не действуют.
     <% if (inviteUrl) { %><a href="<%= inviteUrl %>" target="_blank" rel="noopener">Добавить бота →</a><% } %>
   </div>
 <% } %>
+<%
+  const feedback = {
+    reactionroles:'Панель ролей создана', rr_deleted:'Привязка удалена',
+    rr_error:'Укажите канал, эмодзи и роль.', cc_deleted:'Команда удалена'
+  };
+  const confirmation = Object.hasOwn(feedback,saved) ? feedback[saved] :
+    (['general','moderation','welcome','autorole','connectionroles','stickyroles','logging','xp','anticrash','backup','staff','messages','whitelist','tickets','customcommands'].includes(saved) ? 'Изменения сохранены' : '');
+%>
+<% if (confirmation) { %>
+  <div role="status" id="toast" class="show"><%- icon(saved==='rr_error'?'TriangleAlert':'CircleCheck') %><%= confirmation %></div>
+<% } %>
 
-<% if (saved === 'reactionroles') { %><div class="notice success">Панель ролей создана ✓</div><% } %>
-<% if (saved === 'rr_deleted') { %><div class="notice success">Привязка роли удалена ✓</div><% } %>
-<% if (saved === 'rr_error') { %><div class="notice warn">Укажи ID канала и хотя бы одну пару «эмодзи + роль».</div><% } %>
-<% if (saved && !['reactionroles','rr_deleted','rr_error'].includes(saved)) { %><div class="notice success">Сохранено ✓</div><% } %>
-
-<div class="dash">
-  <!-- Боковая навигация -->
-  <aside class="dash-side">
-    <div class="side-head">
-      <% if (guild.icon) { %>
-        <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=64" alt="" />
-      <% } else { %>
-        <div class="side-ic"><%= (guild.name || '?').charAt(0).toUpperCase() %></div>
-      <% } %>
-      <div><strong><%= guild.name %></strong><span>Настройки бота</span></div>
-    </div>
-    <nav class="dash-nav">
-      <%
-        var svg = function(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
-        var icons = {
-          anticrash: svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
-          backup: svg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
-          xp: svg('<path d="M12 2l3 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.9 21l1.2-6.8-5-4.9 6.9-1z"/>'),
-          staff: svg('<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 6a3 3 0 0 1 0 6"/><path d="M20.5 20a5.5 5.5 0 0 0-3.5-5.1"/>'),
-          moderation: svg('<path d="M14 6l4 4"/><path d="M3 21l8.5-8.5"/><path d="M13 3l8 8-3 3-8-8z"/>'),
-          messages: svg('<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
-          welcome: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>'),
-          autorole: svg('<circle cx="9" cy="8" r="3"/><path d="M4 20a5 5 0 0 1 10 0"/><path d="M19 8v6M22 11h-6"/>'),
-          reactionroles: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>'),
-          customcommands: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>'),
-          webhook: svg('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>'),
-          logging: svg('<circle cx="4" cy="6" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="18" r="1.4"/><path d="M9 6h12M9 12h12M9 18h12"/>'),
-          tickets: svg('<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12"/>'),
-          counters: svg('<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/>'),
-          connectionroles: svg('<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/>'),
-          stickyroles: svg('<path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/>'),
-          general: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>'),
-          giveaways: svg('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8S9.5 8 8.5 6.5a2 2 0 1 1 3.5-1.5 2 2 0 1 1 3.5 1.5C14.5 8 12 8 12 8z"/>')
-        };
-        var groups = [
-          ['Сервер', [['general','Общее']]],
-          ['Защита', [['anticrash','Anti-Crash'], ['backup','Backup']]],
-          ['Прокачка', [['xp','XP и уровни']]],
-          ['Модерация', [['staff','Стафф-роли'], ['moderation','Модерация'], ['messages','Тексты']]],
-          ['Участники', [['welcome','Приветствия'], ['autorole','Автороли'], ['counters','Статистика']]],
-          ['Роли', [['connectionroles','Connection Roles'], ['stickyroles','Sticky Roles']]],
-          ['Активности', [['giveaways','Розыгрыши']]],
-          ['Общение', [['reactionroles','Reaction-роли'], ['customcommands','Свои команды'], ['webhook','Вебхук'], ['tickets','Тикеты']]],
-          ['Логи', [['logging','Логи']]]
-        ];
-        var first = true;
-      %>
-      <% groups.forEach(function(g){ %>
-        <div class="nav-group-label"><%= g[0] %></div>
-        <% g[1].forEach(function(it){ %>
-          <button class="side-item <%= first ? 'active' : '' %>" data-nav="<%= it[0] %>"><span class="ic"><%- icons[it[0]] %></span> <%= it[1] %></button>
-          <% first = false; %>
-        <% }) %>
-      <% }) %>
-    </nav>
-  </aside>
-
-  <!-- Контент -->
-  <div class="dash-main">
-    <%
-      var rsvg = function(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
-      var modsOn = [settings.anticrash.enabled, settings.backup.enabled, settings.xp.enabled, settings.moderation.enabled, settings.automod.enabled, settings.welcome.enabled, settings.logging.enabled, settings.tickets.enabled].filter(Boolean).length;
-    %>
-    <!-- Шапка сервера (как в панели хостинга) -->
-    <div class="srv-head">
-      <div class="srv-id">
-        <% if (guild.icon) { %>
-          <img class="srv-ic" src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=64" alt="" />
-        <% } else { %>
-          <div class="srv-ic letter"><%= (guild.name || '?').charAt(0).toUpperCase() %></div>
-        <% } %>
-        <div>
-          <div class="srv-name"><%= guild.name %></div>
-          <div class="srv-meta">
-            <span class="pow <%= botPresent ? 'on' : 'off' %>"><span class="pdot"></span><%= botPresent ? 'Онлайн' : 'Оффлайн' %></span>
-            <span class="sep">•</span> префикс <code><%= settings.prefix || '!' %></code>
-            <span class="sep">•</span> ID <code><%= guild.id %></code>
-          </div>
-        </div>
+<section id="modules">
+  <div class="serverhero">
+    <div>
+      <span class="av">
+        <% if(guild.icon){ %><img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=128" alt="">
+        <% }else{ %><%- icon('MountainSnow') %><% } %>
+      </span>
+      <div>
+        <div class="eyebrow">Управление сервером</div>
+        <h1><%= guild.name %></h1>
+        <p><% if(members != null){ %>Участники ≈ <%= number(members) %> · <% } %>Префикс <code><%= settings.prefix || '!' %></code> · ID <%= guild.id %></p>
       </div>
-      <% if (inviteUrl) { %><a class="btn small ghost" href="<%= inviteUrl %>" target="_blank" rel="noopener">Пригласить бота</a><% } %>
     </div>
-
-    <!-- Карточки-ресурсы -->
-    <div class="srv-stats">
-      <div class="rcard"><span class="rc-ic"><%- rsvg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>') %></span><div><b><%= modsOn %> / 8</b><span>Модулей включено</span></div></div>
-      <div class="rcard"><span class="rc-ic"><%- rsvg('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>') %></span><div><b><%= backups ? backups.length : 0 %></b><span>Backup-ов</span></div></div>
-      <div class="rcard"><span class="rc-ic"><%- rsvg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>') %></span><div><b><%= whitelist ? whitelist.length : 0 %></b><span>В whitelist</span></div></div>
-      <div class="rcard"><span class="rc-ic"><%- rsvg('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>') %></span><div><b><%= reactionRoles ? reactionRoles.length : 0 %></b><span>Reaction-ролей</span></div></div>
+    <div>
+      <a class="primary" href="#general"><%- icon('Settings2',17) %> Общие настройки</a>
+      <a class="secondary" href="#anticrash"><%- icon('ShieldCheck') %> Anti-Crash <%- icon('ChevronRight',15) %></a>
     </div>
-
-    <p class="muted hint" style="margin-bottom:18px;">ID каналов/ролей: включи в Discord «Режим разработчика» (Настройки → Расширенные), затем ПКМ → «Копировать ID».</p>
-
-    <div class="dash-panels">
+  </div>
+  <div class="sect mods">
+    <h2>Модули сервера</h2>
+    <label class="find"><%- icon('Search',17) %><input type="search" placeholder="Найти модуль" aria-label="Найти модуль" id="filter"></label>
+  </div>
+  <div class="filters">
+    <% for(const group of ['Все','Защита','Участники','Общение','Активности','Система']){ %>
+      <button data-group-filter="<%= group %>" aria-pressed="<%= group==='Все' %>" class="<%= group==='Все'?'on':'' %>"><%= group %></button>
+    <% } %>
+  </div>
+  <div class="catalog">
+    <% modules.forEach((m,i)=>{
+      const state = settings[m.key==='stickyroles'?'stickyRoles':m.key]?.enabled;
+    %>
+      <a class="panel module-card tone<%= [0,1,3,2,2,3,0,2,1][i%9] %>" data-category="<%= m.group %>" href="#<%= m.key %>">
+        <span class="modulebtn">
+          <span class="badge"><%- icon(m.icon,23) %></span>
+          <span class="mdesc"><strong><%= m.title %></strong><small><%= m.description %></small></span>
+          <span class="open">Настроить <%- icon('ArrowUpRight',15) %></span>
+        </span>
+        <% if(typeof state === 'boolean'){ %>
+          <span class="indicator <%= state?'on':'' %>"><%= state?'Вкл.':'Выкл.' %></span>
+        <% } else { %><span class="ib"><%- icon('SlidersHorizontal') %></span><% } %>
+      </a>
+    <% }) %>
+    <p hidden id="no-modules" class="empty">Ничего не найдено. Измените запрос или выберите «Все».</p>
+  </div>
+</section>
+<a href="#modules" class="link back" hidden><%- icon('ChevronLeft',16) %> Все модули</a>
+<div class="dash-panels">
 
       <!-- ОБЩЕЕ -->
-      <div class="dash-panel active" data-panel="general">
-        <section class="module" id="general">
+      <div class="dash-panel" data-panel="general">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></span> Общие настройки</h2>
           <p class="muted">Базовые параметры бота на этом сервере.</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/general">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label>Префикс команд<input type="text" name="prefix" value="<%= settings.prefix || '!' %>" maxlength="5" style="max-width:120px" /><small>Символ(ы) перед командами, напр. <code>!</code>. Слэш-команды <code>/</code> работают всегда.</small></label>
             <button class="btn" type="submit">Сохранить</button>
           </form>
         </section>
       </div>
 
-      <!-- ANTI-CRASH -->
       <div class="dash-panel" data-panel="anticrash">
-        <section class="module" id="anticrash">
-          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span> Anti-Crash — анти-нюк защита</h2>
-          <p class="muted">Бот в реальном времени читает аудит-лог сервера. Как только <b>не доверенный</b> человек делает что-то опасное — бот <b>наказывает</b> его, <b>откатывает</b> изменение и (если включено) <b>пишет владельцу</b>. Ниже расписано, что за что отвечает.</p>
-          <div class="notice"><b>Важно:</b> чтобы всё работало, у бота должны быть права <code>View Audit Log</code>, <code>Manage Channels</code>, <code>Manage Roles</code>, <code>Manage Server</code>, <code>Ban/Kick/Moderate Members</code>, а его роль — <b>выше</b> ролей нарушителей. И включи <b>💾 Backup</b> — из него бот восстанавливает удалённые каналы/роли.</div>
-
-          <form method="POST" action="/dashboard/<%= guild.id %>/anticrash">
-            <label class="switch"><input type="checkbox" name="anticrash_enabled" <%= settings.anticrash.enabled ? 'checked' : '' %> /> Включить Anti-Crash</label>
-            <small class="muted">Главный выключатель. Пока выключен — бот только смотрит и ничего не делает.</small>
-
-            <div class="grid2">
-              <label>Отдельный канал Anti-Crash (ID)<input type="text" name="ac_logChannelId" value="<%= settings.anticrash.logChannelId || '' %>" /><small>Куда слать отчёты о срабатываниях. Пусто → в канал логов модерации.</small></label>
-              <label>Наказание нарушителю
-                <select name="punishment">
-                  <% [['timeout','Timeout (снять роли + мут)'],['kick','Кик (снять роли + кик)'],['ban','Бан']].forEach(function(o){ %>
-                    <option value="<%= o[0] %>" <%= (settings.anticrash.punishment||'timeout') === o[0] ? 'selected' : '' %>><%= o[1] %></option>
-                  <% }) %>
-                </select>
-                <small>Что сделать с тем, кто устроил деструктив.</small>
-              </label>
-            </div>
-
-            <label>Длительность timeout (часов)<input type="number" name="punishTimeoutHours" min="0" max="672" value="<%= settings.anticrash.punishTimeoutHours %>" /><small>Только для режима «Timeout». Максимум 672 ч (28 дней).</small></label>
-
-            <div class="grid2">
-              <label class="switch"><input type="checkbox" name="autoRestore" <%= settings.anticrash.autoRestore ? 'checked' : '' %> /> Откатывать изменения</label>
-              <label class="switch"><input type="checkbox" name="stripRoles" <%= settings.anticrash.stripRoles ? 'checked' : '' %> /> Снимать все роли нарушителю</label>
-            </div>
-            <small class="muted"><b>Откат</b> — вернуть удалённый канал/роль из backup, отменить изменение, снять опасную роль, отменить бан. <b>Снятие ролей</b> — мгновенно обезоружить нарушителя (кроме управляемых ботом ролей).</small>
-
-            <div class="grid2">
-              <label class="switch"><input type="checkbox" name="alertOwner" <%= settings.anticrash.alertOwner ? 'checked' : '' %> /> Оповещать владельца в ЛС</label>
-              <label class="switch"><input type="checkbox" name="alertWhitelist" <%= settings.anticrash.alertWhitelist ? 'checked' : '' %> /> Оповещать всех из whitelist в ЛС</label>
-            </div>
-            <small class="muted">При каждом срабатывании в ЛС приходит отчёт (кто, что сделал, что бот предпринял) — владельцу и/или всем доверенным из whitelist, как получает владелец.</small>
-
-            <label class="switch"><input type="checkbox" name="exemptStaffRoles" <%= settings.anticrash.exemptStaffRoles ? 'checked' : '' %> /> Не трогать стафф-роли (из раздела 👮 Стафф-роли)</label>
-            <small class="muted">Если включено — участники со стафф-ролями считаются доверенными и Anti-Crash их не наказывает (лимиты ниже и запрет на добавление ботов всё равно действуют).</small>
-
-            <label>Доверенные роли (whitelist по ролям), ID по одной на строку<textarea name="whitelistRoleIds" rows="2"><%= (settings.anticrash.whitelistRoleIds || []).join('\n') %></textarea><small>Участники с этими ролями игнорируются (кроме превышения лимитов ниже). Отдельных людей добавляй в whitelist внизу страницы.</small></label>
-
-            <fieldset>
-              <legend>Что отслеживать (галочка = защищаем)</legend>
-              <div class="checks">
-                <% [
-                  ['channelDelete','Удаление каналов'],['channelUpdate','Изменение каналов'],
-                  ['roleDelete','Удаление ролей'],['roleUpdate','Изменение ролей'],
-                  ['guildUpdate','Изменение сервера (имя/иконка)'],
-                  ['webhookDelete','Удаление вебхуков'],['webhookUpdate','Изменение вебхуков'],
-                  ['memberKick','Кик участника'],['memberPrune','Массовый кик (prune)'],
-                  ['memberBanAdd','Бан участника (откат = разбан)'],
-                  ['memberRoleUpdate','Выдача опасной роли (Admin и т.п.)'],
-                  ['botAdd','Добавление ботов (даже из whitelist!)']
-                ].forEach(function(p){ %>
-                  <label class="switch"><input type="checkbox" name="p_<%= p[0] %>" <%= settings.anticrash.protect[p[0]] ? 'checked' : '' %> /> <%= p[1] %></label>
-                <% }) %>
-              </div>
-              <small class="muted">«Выдача опасной роли» срабатывает, только если выданная роль реально имеет опасные права (Administrator, Manage Server/Roles/Channels, Ban/Kick и т.п.) — обычная роль не триггерит. «Добавление ботов» карается <b>даже если человек в whitelist</b>: добавленный бот сразу банится, а тот, кто его добавил — получает наказание. Только владелец сервера может добавлять ботов.</small>
-            </fieldset>
-
-            <fieldset>
-              <legend>Лимиты «даже для своих» (антифейл доверенных)</legend>
-              <small class="muted">Если кто-то (включая доверенных) превышает лимит за окно времени — бот всё равно вмешается. Защита на случай угнанного аккаунта админа.</small>
-              <% [['channelDelete','Удаление каналов'],['roleDelete','Удаление ролей'],['memberKick','Кики']].forEach(function(p){ var l = settings.anticrash.limits[p[0]] || {count:3,windowSec:30}; %>
-                <div class="grid2">
-                  <label><%= p[1] %> — макс. кол-во<input type="number" name="lim_<%= p[0] %>_count" min="1" value="<%= l.count %>" /></label>
-                  <label>за окно (сек)<input type="number" name="lim_<%= p[0] %>_window" min="5" value="<%= l.windowSec %>" /></label>
-                </div>
-              <% }) %>
-            </fieldset>
-            <button class="btn" type="submit">Сохранить Anti-Crash</button>
-          </form>
-
-          <h3>Whitelist (доверенные пользователи)</h3>
-          <form method="POST" action="/dashboard/<%= guild.id %>/whitelist/add" class="inline-add">
-            <input type="text" name="userId" placeholder="ID пользователя" />
-            <button class="btn small" type="submit">Добавить</button>
-          </form>
-          <% if (whitelist && whitelist.length) { %>
-            <table class="rr-table">
-              <thead><tr><th>Пользователь</th><th></th></tr></thead>
-              <tbody>
-                <% whitelist.forEach(function(w){ %>
-                  <tr>
-                    <td><code><%= w.user_id %></code></td>
-                    <td>
-                      <form method="POST" action="/dashboard/<%= guild.id %>/whitelist/remove">
-                        <input type="hidden" name="userId" value="<%= w.user_id %>" />
-                        <button class="btn danger small" type="submit">Убрать</button>
-                      </form>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          <% } else { %><p class="muted">Whitelist пуст.</p><% } %>
-        </section>
+        <%- include('partials/security') %>
       </div>
 
       <!-- BACKUP -->
       <div class="dash-panel" data-panel="backup">
-        <section class="module" id="backup">
-          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span> Backup структуры сервера</h2>
+        <section class="module">
+          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span> Резервные копии сервера</h2>
           <p class="muted">Снимок каналов/ролей/прав. Нужен для отката Anti-Crash и ручного восстановления.</p>
           <% if (saved === 'backup_created') { %><div class="notice success">Backup создан ✓</div><% } %>
           <% if (saved === 'backup_deleted') { %><div class="notice success">Backup удалён ✓</div><% } %>
           <% if (saved === 'backup_error') { %><div class="notice warn">Не удалось создать backup — проверь, что бот на сервере и у него есть права.</div><% } %>
           <form method="POST" action="/dashboard/<%= guild.id %>/backup">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="backup_enabled" <%= settings.backup.enabled ? 'checked' : '' %> /> Включить авто-backup</label>
             <div class="grid2">
               <label>Интервал (сек, мин. 30)<input type="number" name="intervalSec" min="30" value="<%= settings.backup.intervalSec %>" /></label>
@@ -245,6 +101,7 @@
           </form>
           <h3>Копии</h3>
           <form method="POST" action="/dashboard/<%= guild.id %>/backup/create" style="margin-bottom:12px;">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="btn" type="submit">📸 Создать backup сейчас</button>
           </form>
           <% if (backups && backups.length) { %>
@@ -258,6 +115,7 @@
                     <td><%= new Date(Number(bk.created_at)).toLocaleString('ru-RU') %></td>
                     <td>
                       <form method="POST" action="/dashboard/<%= guild.id %>/backup/delete">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="id" value="<%= bk.id %>" />
                         <button class="btn danger small" type="submit">Удалить</button>
                       </form>
@@ -273,9 +131,10 @@
 
       <!-- XP -->
       <div class="dash-panel" data-panel="xp">
-        <section class="module" id="xp">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.9 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span> XP и уровни</h2>
           <form method="POST" action="/dashboard/<%= guild.id %>/xp">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="xp_enabled" <%= settings.xp.enabled ? 'checked' : '' %> /> Включить XP-систему</label>
             <div class="grid2">
               <label>XP за сообщение<input type="number" name="perMessage" min="0" value="<%= settings.xp.perMessage %>" /></label>
@@ -315,11 +174,12 @@
 
       <!-- СТАФФ-РОЛИ -->
       <div class="dash-panel" data-panel="staff">
-        <section class="module" id="staff">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 6a3 3 0 0 1 0 6"/><path d="M20.5 20a5.5 5.5 0 0 0-3.5-5.1"/></svg></span> Стафф-роли — доступ к командам</h2>
           <p class="muted">Выбери роли, которые считаются «стаффом» (администрация/модерация). Команды модерации и настроек будут доступны только обладателям этих ролей. У кого роли нет — бот ответит: «<%= settings.messages.noPermission %>».</p>
           <div class="notice"><b>Защита от блокировки:</b> владелец сервера и участники с правом <b>Администратор</b> имеют доступ всегда, даже без стафф-роли — чтобы случайной настройкой не закрыть доступ самому себе.</div>
           <form method="POST" action="/dashboard/<%= guild.id %>/staff">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label>Стафф-роли (ID ролей, по одной на строку)<textarea name="roleIds" rows="4" placeholder="123456789012345678&#10;234567890123456789"><%= (settings.staff.roleIds || []).join('\n') %></textarea><small>Кто в этих ролях — считается персоналом. Остальные («игроки») получают «нет прав» на командах модерации/настроек.</small></label>
             <label>Режим доступа
               <select name="mode">
@@ -364,9 +224,10 @@
 
       <!-- МОДЕРАЦИЯ -->
       <div class="dash-panel" data-panel="moderation">
-        <section class="module" id="moderation">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l4 4"/><path d="M3 21l8.5-8.5"/><path d="M13 3l8 8-3 3-8-8z"/></svg></span> Модерация и автомод</h2>
           <form method="POST" action="/dashboard/<%= guild.id %>/moderation">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="mod_enabled" <%= settings.moderation.enabled ? 'checked' : '' %> /> Включить модерацию</label>
             <div class="grid2">
               <label>Канал логов модерации (ID)<input type="text" name="logChannelId" value="<%= settings.moderation.logChannelId || '' %>" /></label>
@@ -422,9 +283,10 @@
 
       <!-- ПРИВЕТСТВИЯ -->
       <div class="dash-panel" data-panel="welcome">
-        <section class="module" id="welcome">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></span> Приветствия и прощания</h2>
           <form method="POST" action="/dashboard/<%= guild.id %>/welcome">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="welcome_enabled" <%= settings.welcome.enabled ? 'checked' : '' %> /> Включить приветствия</label>
             <label>Канал приветствий (ID)<input type="text" name="welcomeChannelId" value="<%= settings.welcome.channelId || '' %>" /></label>
             <label>Текст приветствия<textarea name="welcomeMessage" rows="2"><%= settings.welcome.message %></textarea><small>Плейсхолдеры: {user} {username} {server} {count}</small></label>
@@ -440,9 +302,10 @@
 
       <!-- АВТОРОЛИ -->
       <div class="dash-panel" data-panel="autorole">
-        <section class="module" id="autorole">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M4 20a5 5 0 0 1 10 0"/><path d="M19 8v6M22 11h-6"/></svg></span> Автороли</h2>
           <form method="POST" action="/dashboard/<%= guild.id %>/autorole">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="autorole_enabled" <%= settings.autorole.enabled ? 'checked' : '' %> /> Выдавать роли новичкам автоматически</label>
             <label>ID ролей (по одному на строку)<textarea name="roleIds" rows="3"><%= (settings.autorole.roleIds || []).join('\n') %></textarea></label>
             <button class="btn" type="submit">Сохранить автороли</button>
@@ -452,10 +315,11 @@
 
       <!-- РЕАКЦИЯ-РОЛИ -->
       <div class="dash-panel" data-panel="reactionroles">
-        <section class="module" id="reactionroles">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg></span> Роли по реакции</h2>
           <p class="muted">Бот опубликует сообщение в указанном канале и повесит реакции. Кто нажмёт реакцию — получит роль; уберёт — роль снимется.</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/reactionroles">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid2">
               <label>Канал для публикации (ID)<input type="text" name="channelId" placeholder="123456789012345678" required /></label>
               <label>Лимит ролей с этого поста<input type="number" name="maxRoles" min="0" value="0" /><small>0 = без лимита. Напр. 1 — можно взять только одну роль из панели; при попытке взять лишнюю бот снимет реакцию.</small></label>
@@ -485,6 +349,7 @@
                     <td><code><%= rr.message_id %></code></td>
                     <td>
                       <form method="POST" action="/dashboard/<%= guild.id %>/reactionroles/delete">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="id" value="<%= rr.id %>" />
                         <button class="btn danger small" type="submit">Удалить</button>
                       </form>
@@ -499,10 +364,11 @@
 
       <!-- СВОИ КОМАНДЫ -->
       <div class="dash-panel" data-panel="customcommands">
-        <section class="module" id="customcommands">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3a2 2 0 0 1 4 0v1h3a2 2 0 0 1 2 2v3h1a2 2 0 0 1 0 4h-1v3a2 2 0 0 1-2 2h-3v-1a2 2 0 0 0-4 0v1H6a2 2 0 0 1-2-2v-3H3a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2h3z"/></svg></span> Свои команды</h2>
           <p class="muted">Создай команду с любым именем и текстом ответа. Вызов — с префиксом сервера (напр. <code>!правила</code>). В ответе доступны <code>{user}</code> <code>{username}</code> <code>{server}</code> <code>{count}</code>.</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/customcommands/add">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid2">
               <label>Имя команды (без префикса)<input type="text" name="name" placeholder="правила" required /></label>
               <label>&nbsp;<button class="btn" type="submit">Добавить команду</button></label>
@@ -520,6 +386,7 @@
                     <td><%= cc.response.length > 80 ? cc.response.slice(0,80) + '…' : cc.response %></td>
                     <td>
                       <form method="POST" action="/dashboard/<%= guild.id %>/customcommands/delete">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="name" value="<%= cc.name %>" />
                         <button class="btn danger small" type="submit">Удалить</button>
                       </form>
@@ -534,10 +401,11 @@
 
       <!-- ТЕКСТЫ -->
       <div class="dash-panel" data-panel="messages">
-        <section class="module" id="messages">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span> Тексты ответов бота</h2>
           <p class="muted">Общие ответы команд можно изменить под себя. Приветствия — вкладка 👋, ЛС при наказаниях — 🔨 Модерация, повышение уровня — ⭐ XP, тикеты — 🎫.</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/messages">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label>Недостаточно прав<input type="text" name="noPermission" value="<%= settings.messages.noPermission %>" /></label>
             <label>Только для админов<input type="text" name="adminOnly" value="<%= settings.messages.adminOnly %>" /></label>
             <label>Ошибка выполнения команды<input type="text" name="commandError" value="<%= settings.messages.commandError %>" /></label>
@@ -548,10 +416,11 @@
 
       <!-- CONNECTION ROLES -->
       <div class="dash-panel" data-panel="connectionroles">
-        <section class="module" id="connectionroles">
-          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/></svg></span> Connection Roles</h2>
+        <section class="module">
+          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/></svg></span> Связанные роли</h2>
           <p class="muted">Свяжи дочерние роли с родительской: как только у участника появляется <b>любая</b> из дочерних ролей — бот автоматически выдаёт родительскую; когда ни одной дочерней не остаётся — снимает. Удобно для организации ролей (родитель висит группой над дочерними).</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/connectionroles">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="dyn-rows" data-dyn="conn">
               <% var conns = settings.connectionRoles || []; var connN = Math.max(conns.length + 1, 2); for (var i = 0; i < connN; i++) { var row = conns[i] || {}; %>
                 <fieldset class="dyn-row">
@@ -569,11 +438,12 @@
 
       <!-- STICKY ROLES -->
       <div class="dash-panel" data-panel="stickyroles">
-        <section class="module" id="stickyroles">
-          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/></svg></span> Sticky Roles</h2>
+        <section class="module">
+          <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/></svg></span> Возврат ролей</h2>
           <p class="muted">Если участник вышел и зашёл снова — бот вернёт ему роли, которые были до выхода. Полезно, чтобы люди не теряли роли при перезаходе.</p>
           <div class="notice">Для работы боту нужны интент <b>Server Members</b> и право <b>Управление ролями</b>, а его роль — выше возвращаемых.</div>
           <form method="POST" action="/dashboard/<%= guild.id %>/stickyroles">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="sticky_enabled" <%= settings.stickyRoles && settings.stickyRoles.enabled ? 'checked' : '' %> /> Включить Sticky Roles</label>
             <label>Какие роли запоминать (ID, по одной на строку)<textarea name="sticky_roleIds" rows="3"><%= (settings.stickyRoles && settings.stickyRoles.roleIds || []).join('\n') %></textarea><small>Пусто = запоминать и возвращать <b>все</b> роли участника. Иначе — только перечисленные.</small></label>
             <button class="btn" type="submit">Сохранить Sticky Roles</button>
@@ -583,13 +453,14 @@
 
       <!-- СТАТИСТИКА / СЧЁТЧИКИ -->
       <div class="dash-panel" data-panel="counters">
-        <section class="module" id="counters">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M2 20h20"/></svg></span> Счётчики-статистика</h2>
           <p class="muted">Голосовые каналы, чьё название показывает статистику сервера и <b>обновляется автоматически</b> — как у Statbot. Например: <code>🧡・Участников: 150</code>. Обновляются при входе/выходе участников и раз в 10 минут (Discord ограничивает переименование канала ~2 раза за 10 минут, поэтому мгновенно не всегда).</p>
           <% if (saved === 'counter') { %><div class="notice success">Счётчик создан ✓</div><% } %>
           <% if (saved === 'counter_deleted') { %><div class="notice success">Счётчик удалён ✓</div><% } %>
           <% if (saved === 'counter_error') { %><div class="notice warn">Не удалось создать канал — проверь, что бот на сервере и у него есть право «Управление каналами».</div><% } %>
           <form method="POST" action="/dashboard/<%= guild.id %>/counters/create">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid2">
               <label>Что считать
                 <select name="type">
@@ -614,6 +485,7 @@
                     <td><%= c.type %></td>
                     <td>
                       <form method="POST" action="/dashboard/<%= guild.id %>/counters/delete">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="id" value="<%= c.id %>" />
                         <button class="btn danger small" type="submit">Удалить</button>
                       </form>
@@ -629,13 +501,14 @@
 
       <!-- РОЗЫГРЫШИ -->
       <div class="dash-panel" data-panel="giveaways">
-        <section class="module" id="giveaways">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8S9.5 8 8.5 6.5a2 2 0 1 1 3.5-1.5 2 2 0 1 1 3.5 1.5C14.5 8 12 8 12 8z"/></svg></span> Розыгрыши</h2>
           <p class="muted">Создай розыгрыш прямо из панели — бот опубликует красивое сообщение с кнопкой «🎉 Участвовать», сам завершит по таймеру и выберет победителей.</p>
           <% if (saved === 'giveaway') { %><div class="notice success">Розыгрыш создаётся — появится в канале в течение ~20 сек ✓</div><% } %>
           <% if (saved === 'giveaway_action') { %><div class="notice success">Действие поставлено в очередь — бот выполнит в течение ~20 сек ✓</div><% } %>
           <% if (saved === 'gw_error') { %><div class="notice warn">Проверь приз, канал и срок (напр. <code>1d</code>, <code>2h</code> или дата в будущем).</div><% } %>
           <form method="POST" action="/dashboard/<%= guild.id %>/giveaways/create">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid2">
               <label>Приз<input type="text" name="prize" placeholder="Discord Nitro" required /></label>
               <label>Канал (ID)<input type="text" name="channelId" placeholder="ID канала" required /></label>
@@ -666,6 +539,7 @@
                     <td style="white-space:nowrap">
                       <% ['end','reroll','cancel'].forEach(function(a){ var lbl={end:'Завершить',reroll:'Реролл',cancel:'Отменить'}[a]; %>
                         <form method="POST" action="/dashboard/<%= guild.id %>/giveaways/action" style="display:inline">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                           <input type="hidden" name="id" value="<%= g.id %>" /><input type="hidden" name="action" value="<%= a %>" />
                           <button class="btn small <%= a==='cancel'?'danger':'ghost' %>" type="submit"><%= lbl %></button>
                         </form>
@@ -682,12 +556,13 @@
 
       <!-- ВЕБХУК -->
       <div class="dash-panel" data-panel="webhook">
-        <section class="module" id="webhook">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span> Отправка через вебхук</h2>
           <p class="muted">Бот отправит сообщение в канал через вебхук — можно задать <b>своё имя и аватар</b> отправителя. Нужно право бота «Управление вебхуками».</p>
           <% if (saved === 'webhook') { %><div class="notice success">Сообщение отправлено ✓</div><% } %>
           <% if (saved === 'wh_error') { %><div class="notice warn">Не удалось отправить. Проверь ID канала и права бота (Управление вебхуками).</div><% } %>
           <form method="POST" action="/dashboard/<%= guild.id %>/webhook-send">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="grid2">
               <label>Канал (ID)<input type="text" name="channelId" placeholder="123456789012345678" required /></label>
               <label>Имя отправителя (опц.)<input type="text" name="name" placeholder="Объявления" /></label>
@@ -704,10 +579,11 @@
 
       <!-- ЛОГИ -->
       <div class="dash-panel" data-panel="logging">
-        <section class="module" id="logging">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="6" r="1.4"/><circle cx="4" cy="12" r="1.4"/><circle cx="4" cy="18" r="1.4"/><path d="M9 6h12M9 12h12M9 18h12"/></svg></span> Логирование</h2>
           <p class="muted">Можно разделить логи по каналам: роли — в один канал, войс — в другой, модерация/участники/тикеты — каждый в свой. Если для категории канал не задан — лог идёт в <b>общий</b>.</p>
           <form method="POST" action="/dashboard/<%= guild.id %>/logging">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="logging_enabled" <%= settings.logging.enabled ? 'checked' : '' %> /> Включить логи</label>
             <label>Общий канал логов (ID) — fallback<input type="text" name="logChannelId" value="<%= settings.logging.channelId || '' %>" /><small>Сюда попадёт всё, для чего не задан отдельный канал ниже.</small></label>
 
@@ -744,9 +620,10 @@
 
       <!-- ТИКЕТЫ -->
       <div class="dash-panel" data-panel="tickets">
-        <section class="module" id="tickets">
+        <section class="module">
           <h2><span class="hicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12"/></svg></span> Тикеты</h2>
           <form method="POST" action="/dashboard/<%= guild.id %>/tickets">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label class="switch"><input type="checkbox" name="tickets_enabled" <%= settings.tickets.enabled ? 'checked' : '' %> /> Включить тикеты</label>
             <div class="grid2">
               <label>Категория для тикетов (ID)<input type="text" name="categoryId" value="<%= settings.tickets.categoryId || '' %>" /></label>
@@ -782,35 +659,5 @@
           <p class="muted">Отправить панель в канал: команда <code>/ticket-panel</code> или <code>!ticketpanel</code>. Закрыть тикет: кнопка «Закрыть» или <code>/close</code>.</p>
         </section>
       </div>
-
-    </div>
-  </div>
 </div>
-
-<script>
-  function activate(key) {
-    document.querySelectorAll('.side-item').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-nav') === key); });
-    document.querySelectorAll('.dash-panel').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-panel') === key); });
-    document.querySelector('.dash-main').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-  document.querySelectorAll('.side-item').forEach(function (t) {
-    t.addEventListener('click', function () { activate(t.getAttribute('data-nav')); });
-  });
-  if (location.hash) {
-    var target = document.getElementById(location.hash.slice(1));
-    var panel = target && target.closest('.dash-panel');
-    if (panel) activate(panel.getAttribute('data-panel'));
-  }
-  document.querySelectorAll('[data-add]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var container = document.querySelector('.dyn-rows[data-dyn="' + btn.getAttribute('data-add') + '"]');
-      if (!container) return;
-      var rows = container.querySelectorAll('.dyn-row');
-      var clone = rows[rows.length - 1].cloneNode(true);
-      clone.querySelectorAll('input, textarea').forEach(function (el) { el.value = ''; });
-      container.appendChild(clone);
-    });
-  });
-</script>
-
 <%- include('partials/foot') %>

@@ -21,6 +21,7 @@ const COMMAND_CATALOG = buildCatalog();
 const COMMAND_STATS = stats(COMMAND_CATALOG);
 
 const app = express();
+Object.assign(app.locals, require('./midnight'));
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const { CLIENT_ID, CLIENT_SECRET, OAUTH_REDIRECT_URI, SESSION_SECRET, DISCORD_TOKEN, OWNER_DISCORD_ID } = process.env;
@@ -91,15 +92,16 @@ const INVITE_URL = CLIENT_ID
   : null;
 
 app.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
   res.locals.user = req.session.user || null;
+  const list = req.session.guilds || [];
+  res.locals.current = list.find(g => g.id === req.query.server) || null;
   res.locals.inviteUrl = INVITE_URL;
   res.locals.csrfToken = req.session.csrfToken || null;
   next();
 });
 
-app.get('/', requireOwner, (req, res) => res.render('index'));
-
-// Публичные страницы: список всех команд и информация о боте.
+app.get('/', (req, res) => res.redirect(isOwner(req.session.user, OWNER_DISCORD_ID) ? '/dashboard' : '/login'));
 app.get('/commands', requireOwner, (req, res) => {
   res.render('commands', { catalog: COMMAND_CATALOG, stats: COMMAND_STATS });
 });
@@ -117,6 +119,11 @@ app.get('/bot', requireOwner, async (req, res) => {
 });
 
 app.get('/login', (req, res) => {
+  if (isOwner(req.session.user, OWNER_DISCORD_ID)) return res.redirect('/dashboard');
+  res.render('index');
+});
+
+app.get('/auth/discord', (req, res) => {
   if (!CLIENT_ID || !CLIENT_SECRET) return res.status(500).send('Не заданы CLIENT_ID / CLIENT_SECRET в .env');
   const state = createCsrfToken();
   req.session.oauthState = state;
@@ -175,6 +182,8 @@ app.post('/logout', requireOwner, verifyCsrf, (req, res) => { req.session.destro
 app.get('/dashboard', requireOwner, async (req, res) => {
   const botGuilds = await getBotGuildIds();
   const guilds = (req.session.guilds || []).map((g) => ({ ...g, botPresent: botGuilds.has(g.id) }));
+  const first = guilds.find(g => g.botPresent);
+  if (first && req.query.choose !== '1') return res.redirect('/dashboard/' + first.id + '/overview');
   res.render('dashboard', { guilds });
 });
 
@@ -182,6 +191,7 @@ app.use('/dashboard/:guildId', requireOwner, async (req, res, next) => {
   const guild = (req.session.guilds || []).find((g) => g.id === req.params.guildId);
   if (!guild) return res.status(403).send('Нет доступа к этому серверу.');
   req.guild = guild;
+  res.locals.current = guild;
   try {
     req.settings = await db.getSettings(guild.id);
     const botGuilds = await getBotGuildIds();

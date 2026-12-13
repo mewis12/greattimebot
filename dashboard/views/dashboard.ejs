@@ -1,34 +1,22 @@
-<%- include('partials/head', { title: 'Мои серверы' }) %>
-
-<h1>Выбери сервер</h1>
-<p class="muted">Показаны серверы, где у тебя есть право «Администратор».</p>
-
-<% if (inviteUrl) { %>
-  <p><a class="btn" href="<%= inviteUrl %>" target="_blank" rel="noopener">➕ Добавить бота на сервер</a></p>
-<% } %>
-
-<% if (!guilds.length) { %>
-  <div class="notice">
-    Нет доступных серверов. Убедись, что ты админ где-то — и что бот добавлен на этот сервер.
+<%- include('partials/head',{title:'Мои серверы'}) %>
+<section class="hero">
+  <div>
+    <div class="eyebrow">Панель владельца</div>
+    <h1>Выберите сервер</h1>
+    <p>Здесь собраны серверы, которыми вы управляете в Discord.</p>
+    <% if(inviteUrl){ %><a href="<%= inviteUrl %>" class="primary" rel="noopener" target="_blank"><%- icon('Plus') %>Добавить бота</a><% } %>
   </div>
-<% } %>
-
-<div class="guild-grid">
-  <% guilds.forEach(function(g) { %>
-    <a class="guild-card" href="/dashboard/<%= g.id %>">
-      <% if (g.icon) { %>
-        <img src="https://cdn.discordapp.com/icons/<%= g.id %>/<%= g.icon %>.png" alt="" />
-      <% } else { %>
-        <div class="guild-icon-fallback"><%= g.name.charAt(0) %></div>
-      <% } %>
-      <span><%= g.name %></span>
-      <% if (g.botPresent) { %>
-        <span class="badge ok">✓ бот добавлен</span>
-      <% } else { %>
-        <span class="badge warn">бот не добавлен</span>
-      <% } %>
+</section>
+<div class="catalog">
+  <% for (const guild of guilds) { %>
+    <a class="panel guild-card" href="/dashboard/<%= guild.id %>/overview">
+      <% if(guild.icon){ %><img class="av" src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png?size=128" alt="">
+      <% } else { %><span class="av"><%- icon('MountainSnow') %></span><% } %>
+      <strong><%= guild.name %></strong>
+      <small><%= guild.botPresent ? 'Бот на сервере' : 'Присутствие бота не подтверждено' %></small>
+      <span class="link">Открыть <%- icon('ArrowRight',16) %></span>
     </a>
-  <% }) %>
+  <% } %>
 </div>
-
+<% if (!guilds.length) { %><p class="notice">Нет доступных серверов. Проверьте права администратора Discord и войдите повторно.</p><% } %>
 <%- include('partials/foot') %>

@@ -15,26 +15,43 @@ const bool = (v) => v === 'on' || v === 'true' || v === true;
 const lines = (v) => (v || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 
+const { loadOverview, loadMembers } = require('../overview');
+
+router.get('/overview', async (req, res, next) => {
+  try {
+    const overview = await loadOverview(req.guild.id, req.botPresent);
+    res.render('overview', { ...overview, botPresent: req.botPresent, settings: req.settings });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ---- Страница модулей ----
-router.get('/', async (req, res) => {
-  const [reactionRoles, whitelist, customCommands, backups, giveaways] = await Promise.all([
-    db.listReactionRoles(req.guild.id),
-    db.whitelistList(req.guild.id),
-    db.listCustomCommands(req.guild.id),
-    db.listBackups(req.guild.id, 20),
-    db.listGuildGiveaways(req.guild.id, true)
-  ]);
-  res.render('guild', {
-    guild: req.guild,
-    settings: req.settings,
-    saved: req.query.saved,
-    botPresent: req.botPresent,
-    reactionRoles,
-    whitelist,
-    customCommands,
-    backups,
-    giveaways
-  });
+router.get('/', async (req, res, next) => {
+  try {
+    const [reactionRoles, whitelist, customCommands, backups, giveaways, members] = await Promise.all([
+      db.listReactionRoles(req.guild.id),
+      db.whitelistList(req.guild.id),
+      db.listCustomCommands(req.guild.id),
+      db.listBackups(req.guild.id, 20),
+      db.listGuildGiveaways(req.guild.id, true),
+      loadMembers(req.guild.id, req.botPresent)
+    ]);
+    res.render('guild', {
+      guild: req.guild,
+      settings: req.settings,
+      saved: req.query.saved,
+      botPresent: req.botPresent,
+      reactionRoles,
+      whitelist,
+      customCommands,
+      backups,
+      giveaways,
+      members
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ---- Общее (префикс) ----

@@ -1,0 +1,8 @@
+<% if (!rows?.length) { %>
+  <p class="muted"><%= rows ? 'За последние 30 дней записей нет.' : 'Журнал временно недоступен.' %></p>
+<% } else { rows.forEach((event,i)=>{ %>
+  <div class="event">
+    <span class="badge tone<%= i%4 %>"><%- icon(event.icon,17) %></span>
+    <div><b><%= event.label %></b><small><%= event.date %> UTC</small></div>
+  </div>
+<% }) } %>
