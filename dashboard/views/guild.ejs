@@ -7,7 +7,7 @@
 <% } %>
 <%
   const feedback = {
-    reactionroles:'Панель ролей создана', rr_deleted:'Привязка удалена',
+    reactionroles:'Панель ролей создана', rr_deleted:'Привязка удалена', xp_error:'Проверьте настройки Daily Rewards.',
     rr_error:'Укажите канал, эмодзи и роль.', cc_deleted:'Команда удалена'
   };
   const confirmation = Object.hasOwn(feedback,saved) ? feedback[saved] :
@@ -166,6 +166,28 @@
               </div>
               <button type="button" class="btn ghost small" data-add="lvl">+ ещё уровень</button>
               <small class="muted">«Снять роль» удобно, чтобы убирать роль прошлого уровня. Любое поле роли можно оставить пустым.</small>
+            </fieldset>
+            <% var daily = settings.xp.daily || { enabled:true, minXp:500, maxXp:1500, cooldownHours:24 }; %>
+            <fieldset id="daily-rewards">
+              <legend>🎁 Daily Rewards</legend>
+              <p class="muted">Ежедневная команда <code><%= settings.prefix || '!' %>daily</code> выдаёт XP без дополнительных ролей и прав.</p>
+              <label class="switch"><input type="checkbox" name="daily_enabled" <%= daily.enabled !== false ? 'checked' : '' %> /> Включить ежедневные награды</label>
+              <div class="grid3">
+                <label>Минимальная награда (XP)<input type="number" name="dailyMinXp" min="1" max="1000000000" step="1" value="<%= daily.minXp %>" /></label>
+                <label>Максимальная награда (XP)<input type="number" name="dailyMaxXp" min="1" max="1000000000" step="1" value="<%= daily.maxXp %>" /></label>
+                <label>Интервал (часы)<input type="number" name="dailyCooldownHours" min="0.01" max="720" step="0.01" value="<%= daily.cooldownHours %>" /></label>
+              </div>
+              <div class="inline-add">
+                <button class="btn ghost small" type="button" data-daily-preview>Предпросмотр Discord Embed</button>
+                <button class="btn ghost small" type="submit" name="daily_reset" value="1">Сбросить Daily Rewards</button>
+              </div>
+              <div class="daily-preview" data-daily-preview-box hidden>
+                <div class="daily-preview-title">🎁 Ежедневная награда</div>
+                <p><code>@Пользователь</code>, ты успешно получил ежедневную награду!</p>
+                <div class="daily-preview-grid"><span>⚡ Получено опыта<br><b data-daily-range>+500–1500 XP</b></span><span>📊 Всего опыта<br><b>15 420 XP</b></span><span>🏆 Текущий уровень<br><b>12</b></span></div>
+                <small>🕒 Следующая награда: через 24 часа</small>
+                <footer>GreatTime • Daily Rewards</footer>
+              </div>
             </fieldset>
             <button class="btn" type="submit">Сохранить XP</button>
           </form>

@@ -14,6 +14,7 @@ const { parseDuration } = require('../../shared/duration');
 const bool = (v) => v === 'on' || v === 'true' || v === true;
 const lines = (v) => (v || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const DAILY_DEFAULTS = Object.freeze({ enabled: true, minXp: 500, maxXp: 1500, cooldownHours: 24 });
 
 const { loadOverview, loadMembers } = require('../overview');
 
@@ -196,6 +197,10 @@ router.post('/logging', async (req, res) => {
 // ---- XP / уровни ----
 router.post('/xp', async (req, res) => {
   const b = req.body;
+  if (b.daily_reset === '1') {
+    await db.updateSettings(req.guild.id, { xp: { daily: { ...DAILY_DEFAULTS } } });
+    return res.redirect(`/dashboard/${req.guild.id}?saved=xp#xp`);
+  }
   // Роли-награды: параллельные массивы lvl_level[], lvl_role[] (выдать), lvl_remove[] (снять).
   const levels = arr(b.lvl_level);
   const roleIds = arr(b.lvl_role);
@@ -207,6 +212,15 @@ router.post('/xp', async (req, res) => {
     const rem = (removeIds[i] || '').trim();
     if (!Number.isNaN(lv) && (rid || rem)) levelRoles.push({ level: lv, roleId: rid || null, removeRoleId: rem || null });
   }
+  let daily;
+  const minXp = Number(b.dailyMinXp);
+  const maxXp = Number(b.dailyMaxXp);
+  const cooldownHours = Number(b.dailyCooldownHours);
+  const valid = Number.isSafeInteger(minXp) && minXp > 0 && minXp <= 1000000000 &&
+    Number.isSafeInteger(maxXp) && maxXp >= minXp && maxXp <= 1000000000 &&
+    Number.isFinite(cooldownHours) && cooldownHours > 0 && cooldownHours <= 720;
+  if (!valid) return res.redirect(`/dashboard/${req.guild.id}?saved=xp_error#xp`);
+  daily = { enabled: bool(b.daily_enabled), minXp, maxXp, cooldownHours };
   await db.updateSettings(req.guild.id, {
     xp: {
       enabled: bool(b.xp_enabled),
@@ -218,7 +232,8 @@ router.post('/xp', async (req, res) => {
       levelUpMessage: b.levelUpMessage || '',
       levelBaseXp: parseInt(b.levelBaseXp, 10) || 100,
       levelExponent: parseFloat(b.levelExponent) || 2,
-      levelRoles
+      levelRoles,
+      daily
     }
   });
   res.redirect(`/dashboard/${req.guild.id}?saved=xp#xp`);

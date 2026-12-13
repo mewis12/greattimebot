@@ -109,6 +109,22 @@ if ($('#modules')){
     section.scrollIntoView({block:'start'});
     section.querySelector('summary').focus({preventScroll:true});
   }));
+  const dailyPreviewButton=document.querySelector('[data-daily-preview]');
+  const dailyPreview=document.querySelector('[data-daily-preview-box]');
+  if(dailyPreviewButton&&dailyPreview){
+    const minInput=document.querySelector('[name=dailyMinXp]');
+    const maxInput=document.querySelector('[name=dailyMaxXp]');
+    const intervalInput=document.querySelector('[name=dailyCooldownHours]');
+    const updateDailyPreview=()=>{
+      const max=maxInput?.value||'1500';
+      const min=minInput?.value||'500';
+      const interval=intervalInput?.value||'24';
+      dailyPreview.querySelector('[data-daily-range]').textContent=`+${min}–${max} XP`;
+      dailyPreview.querySelector('small').textContent=`🕒 Следующая награда: через ${interval} часа`;
+    };
+    dailyPreviewButton.addEventListener('click',()=>{updateDailyPreview();dailyPreview.hidden=!dailyPreview.hidden;});
+    [minInput,maxInput,intervalInput].filter(Boolean).forEach(input=>input.addEventListener('input',updateDailyPreview));
+  }
   const master=$('[name=anticrash_enabled]');
   function preview(){
     const count=all('[data-rules] input:checked').length;

@@ -3,7 +3,12 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const db = require('../../shared/db');
 const xpService = require('../services/xp');
+const daily = require('../services/daily');
 const { fetchUser } = require('../../shared/resolve');
+
+// Не запускаем несколько сетевых запросов для одной пары сервер/пользователь
+// одновременно. Межпроцессную гонку дополнительно закрывает Postgres-функция.
+const dailyInFlight = new Set();
 
 /** Формирует embed профиля XP. */
 function xpEmbed(user, row, settings) {
@@ -21,6 +26,33 @@ function xpEmbed(user, row, settings) {
 }
 
 module.exports = [
+  {
+    name: 'daily',
+    description: 'Получить ежедневную награду XP',
+    async run(ctx) {
+      const config = daily.dailySettings(ctx.settings);
+      if (!config.enabled) return ctx.error('Ежедневные награды отключены в настройках сервера.');
+
+      const key = `${ctx.guild.id}:${ctx.author.id}`;
+      if (dailyInFlight.has(key)) return;
+      dailyInFlight.add(key);
+      try {
+        const reward = daily.randomReward(config.minXp, config.maxXp);
+        const result = await daily.claim(ctx.guild, ctx.settings, ctx.author.id, reward);
+        const allowedMentions = { users: [ctx.author.id], repliedUser: false };
+        if (!result.claimed) {
+          return ctx.reply({ embeds: [daily.cooldownEmbed(ctx.author, result)], allowedMentions });
+        }
+
+        if (result.level > result.oldLevel && ctx.member) {
+          await xpService.announceLevelUp(ctx.guild, ctx.settings, ctx.member, ctx.channel, result.level);
+        }
+        return ctx.reply({ embeds: [daily.successEmbed(ctx.author, result)], allowedMentions });
+      } finally {
+        dailyInFlight.delete(key);
+      }
+    }
+  },
   {
     name: 'xp',
     aliases: ['rank', 'level'],

@@ -111,7 +111,13 @@ function defaultSettings() {
       levelExponent: 2,
       // Награды за уровни: [{ level: 5, roleId: 'выдать', removeRoleId: 'снять' }, ...]
       // roleId/removeRoleId — любой из них можно опустить (null).
-      levelRoles: []
+      levelRoles: [],
+      daily: {
+        enabled: true,
+        minXp: 500,
+        maxXp: 1500,
+        cooldownHours: 24
+      }
     },
     // Anti-Crash — защита от рейда со стороны персонала.
     anticrash: {
@@ -303,6 +309,29 @@ async function getXp(g, u) {
     .eq('guild_id', g).eq('user_id', u).maybeSingle();
   if (error) console.error('[db] getXp:', error.message);
   return data || { guild_id: g, user_id: u, xp: 0, level: 0 };
+}
+/**
+ * Атомарно получить ежедневную награду. Реализация находится в schema.sql:
+ * Postgres блокирует строку XP, проверяет cooldown и в одной транзакции
+ * обновляет XP, уровень, историю и время следующего получения.
+ */
+async function claimDailyReward(g, u, reward, cooldownMs, levelBaseXp, levelExponent, nowMs = Date.now()) {
+  const { data, error } = await supabase.rpc('claim_daily_reward', {
+    p_guild_id: g,
+    p_user_id: u,
+    p_reward: Math.trunc(reward),
+    p_cooldown_ms: Math.trunc(cooldownMs),
+    p_level_base_xp: Number(levelBaseXp),
+    p_level_exponent: Number(levelExponent),
+    p_now_ms: Math.trunc(nowMs)
+  });
+  if (error) {
+    console.error('[db] claimDailyReward:', error.message);
+    throw error;
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('claim_daily_reward вернула пустой результат');
+  return row;
 }
 /** Меняет XP на delta (может быть отрицательным). Возвращает новую строку. reason/actor — для истории. */
 async function addXpDelta(g, u, delta, reason, actor) {
@@ -619,7 +648,7 @@ module.exports = {
   openTicket, closeTicket, findOpenTicket,
   addReactionRole, findReactionRole, listReactionRoles, listReactionRolesForMessage, deleteReactionRole,
   // XP
-  getXp, addXpDelta, setXpValue, topXp, getXpRank, setXpFormula, xpToLevel, levelToXp,
+  getXp, claimDailyReward, addXpDelta, setXpValue, topXp, getXpRank, setXpFormula, xpToLevel, levelToXp,
   // Whitelist
   whitelistAdd, whitelistRemove, whitelistHas, whitelistList,
   // Мод-история

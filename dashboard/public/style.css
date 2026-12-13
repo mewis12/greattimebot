@@ -81,6 +81,7 @@ footer a:hover,.crumb a:hover{color:var(--a)}
 .indicator:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .indicator.on{color:var(--good);background:#17312e}
 #modules,.dash-panel,#ac-form{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+.daily-preview{border:1px solid #57f28755;border-left:4px solid #57f287;border-radius:13px;background:#57f2870d;padding:17px 19px;color:var(--ink)}.daily-preview-title{font-size:16px;font-weight:750;margin-bottom:6px}.daily-preview p{margin:0 0 13px}.daily-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;color:var(--muted);font-size:12px}.daily-preview-grid b{color:var(--ink);font-size:13px}.daily-preview footer{padding:10px 0 0;margin-top:12px;border-top:1px solid var(--line);font-size:11px}
 .dash-panel{animation:appear .24s ease}
 .dash-panels:has(>[hidden]:only-child),.dash-panels:not(:has(> :not([hidden]))){display:none}
 .module,.options,.card,.page-head{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:clamp(18px,2.2vw,34px);min-width:0}
@@ -148,4 +149,5 @@ code{color:#cab5ff;background:#b58ffa12;padding:2px 6px;border-radius:5px;line-h
 @media(max-width:1000px){header .srv{display:inline-flex}.opened{overflow:hidden}.grid3,.features{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.hero .primary,.serverhero .primary,.serverhero .secondary{max-width:100%}.grid2,.grid3,.checks,.cmd-list,.features{grid-template-columns:minmax(0,1fr)}.bot-hero{align-items:flex-start;flex-direction:column}.rr-table td{padding:8px}.quick a{padding:12px 10px}}
 @media(max-width:620px){.indicator{right:11px;top:50%;transform:translateY(-50%);font-size:10px;gap:4px;padding:4px 6px}.module-card .modulebtn{padding-right:70px}.serverhero>div:first-child>div{flex:1}.serverhero>div:first-child{width:100%}.search{display:flex}.module h2{font-size:17px}.module,.options{padding:16px}fieldset{padding:13px}.btn{max-width:100%}.quick a{gap:6px}.quick a>.ico{display:none}.kpi .spark{bottom:11%;width:30%}.kpi .amount{font-size:22px}.kpi small{font-size:11px}.klabel{font-size:11px}.legend{gap:5px;font-size:10px}.btn,.switch{font-size:13px}.chart{min-width:0}.hero .primary{white-space:normal}.options summary{font-size:14px}.serverhero p{line-height:1.8}.stat-row{gap:10px}.serverhero>div{max-width:100%}}
+@media(max-width:620px){.daily-preview-grid{grid-template-columns:1fr}}
 @media(max-width:360px){.indicator:before{display:none}.rule{gap:8px}.quick a{font-size:11px}.quick .badge{display:none}.kpi .spark{display:none}.mdesc strong{font-size:13px}.module-card .modulebtn{padding-left:10px}.rules .filters button{font-size:10px;padding:7px 4px}}
