@@ -382,7 +382,12 @@ async function getXpRank(g, u) {
   const { count, error } = await supabase.from('xp')
     .select('*', { count: 'exact', head: true }).eq('guild_id', g).gt('xp', Number(me.xp || 0));
   if (error) console.error('[db] getXpRank:', error.message);
-  return { rank: (count || 0) + 1, xp: Number(me.xp || 0), level: me.level || 0 };
+  return {
+    rank: (count || 0) + 1,
+    xp: Number(me.xp || 0),
+    level: me.level || 0,
+    daily_claimed_at: me.daily_claimed_at || null
+  };
 }
 
 // ---- Whitelist ----
@@ -658,3 +663,4 @@ module.exports = {
   // Backups
   saveBackup, listBackups, getBackup, getLatestBackup, deleteBackup
 };
+
