@@ -63,7 +63,7 @@ test('Midnight profile keeps account data and adds XP progress and Daily status'
   assert.match(data.description, /`user-1`/);
   assert.match(data.fields.find((field) => field.name === '📊 Уровень').value, /25%/);
   assert.match(data.fields.find((field) => field.name === '🎁 Daily Rewards').value, /снова/);
-  assert.match(data.fields.find((field) => field.name === '🏅 Достижения').value, /Первый Daily/);
+  assert.match(data.fields.find((field) => field.name === 'Достижения').value, /Первый Daily/);
   assert.equal(data.fields.find((field) => field.name === '🎭 Роли · 1').value, '<@&role-1>');
   assert.match(data.footer.text, /GreatTime/);
 });
